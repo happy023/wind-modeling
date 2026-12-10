@@ -2,22 +2,63 @@
 
 把「拉 Windchill 模型」这件事变成一个**多版本可选、多人并发、排队有序、过程可见**的在线服务。
 
-- **多版本建模机**：提交任务时选 Windchill 版本（11.0 / 12.1 / …），调度器只派给能产出该版本 class 的节点
+- **主推：离线建模机（`kind: local`）**：Hub 本机直接调离线工具包（无需虚拟机 / SSH / Agent），上传 `.java` → 生成 class / ClassInfo / SQL，过程与结果全在任务详情页可见
+- **多版本建模机**：提交任务时**必须指定**建模机（及对应 Windchill 版本），调度器只派给该节点；忙碌或离线则等待，不改派其它机
 - **排队而非拒绝**：Windchill 本身不支持并发，同一台机器的任务自动排队；有第二台在线机器就并行跑
-- **两种节点接入**：
-  - **Hub 直连（ssh）**：平台主动 SSH 到建模机，凭据写在 `modeling.servers.yaml`，建模机上不用装任何东西
-  - **自建 Agent**：建模机上跑一个脚本，反向 WebSocket 连回平台 —— 适合内网 / 虚拟机 NAT，且**凭据不出本机**
+- **另两种节点接入**（有完整 Windchill 环境时再用）：
+  - **Hub 直连（ssh）**：平台主动 SSH 到建模机，凭据写在 `modeling.servers.yaml`
+  - **自建 Agent**：建模机上跑脚本，反向 WebSocket 连回平台 —— 适合内网 / NAT，**凭据不出本机**
 - **过程可见**：实时日志、断线补发不丢字、四步流水线进度、结果在线预览与打包下载
 - **可持久化**：任务、日志、节点、审计时间线全部入库（默认 SQLite，可无痛切 PostgreSQL / MySQL）
 - **登录 / 游客 / 管理员**：游客共用任务池；登录用户只看自己的任务且排队优先；管理员看全部、监控删任务、发 Agent 注册码（`WIND_MODELING_BOOTSTRAP_ADMIN` 种子首个管理员，邀请链接注册）
 
 ```
-浏览器 ──HTTP/WS──▶  Hub（本平台）  ──SSH 拉──▶  建模机 A（WC11）
-                        │  ▲
-                        │  └──WS 推──▶ 建模机 B（WC12，用户的 Agent）
+浏览器 ──HTTP/WS──▶  Hub（本平台）  ──本机调用──▶  离线工具包（主推，kind=local）
+                        │  │
+                        │  ├──SSH 拉──▶  建模机 A（完整 WC，可选）
+                        │  └──WS 推──▶  建模机 B（用户 Agent，可选）
                         ▼
                     data/（SQLite + 上传件 + 结果）
 ```
+
+---
+
+## 主推：离线建模机
+
+不依赖完整 Windchill 虚拟机：把离线工具包放到 Hub 本机（Windows / Linux 均可），在 `modeling.servers.yaml` 里登记 `kind: local`，平台直接调工具包生成产物。
+
+| 对比 | 离线建模机（主推） | SSH / Agent |
+|---|---|---|
+| 依赖 | 本机工具包目录 | 完整 Windchill 环境 + 网络 |
+| 凭据 | 无 SSH / 无 Agent 密钥 | SSH 密码或 Agent 配对 |
+| 适用 | 日常拉模、云端共享工具包 | 必须对真实 WC 环境建模时 |
+
+任务详情示例（「云端 WC11 离线建模机」跑完后的日志、产物与下载）：
+
+![离线建模机任务详情：四步流水线、生成结果与实时日志](docs/images/offline-modeling-task.png)
+
+**配置示例**（复制 `modeling.servers.example.yaml` 后取消注释并改路径）：
+
+```yaml
+default: local-wc11
+
+servers:
+  local-wc11:
+    kind: local
+    label: "云端 WC11 离线建模机"   # 工作台 / 任务详情里显示的名称
+    toolkit_root: D:/vm/windchill-model-toolkit-11   # Linux 例：/opt/wc11-offline
+    wc_versions: ["11.0"]
+    concurrency: 1
+    enabled: true
+```
+
+要点：
+
+- 必填 `toolkit_root`；不需要 `host` / `user` / `password`
+- 健康探测检查工具包入口与 `windchill/bin/tools.xml`、捆绑 JDK 是否齐全
+- 一机一任务；同一 `toolkit_root` 另有文件锁，避免配置重复指向时目录冲突
+- 多版本 = 多个工具包目录 → yaml 多条 → 多台「离线建模机」
+- 提交时在工作台**选定该机**；忙碌/离线则等待，不会改派到其它节点
 
 ---
 
@@ -27,7 +68,7 @@
 # 1. 安装（Python 3.10+）
 pip install -e ".[server]"
 
-# 2. 告诉平台有哪些建模机（复制示例并填写；密码明文，文件已 gitignore）
+# 2. 登记建模机（复制示例；主推先配 kind: local 的离线工具包）
 cp modeling.servers.example.yaml modeling.servers.yaml
 
 # 3. 启动
@@ -40,9 +81,9 @@ wind-modeling-server                      # 默认 0.0.0.0:8080
 
 ## 使用流程
 
-1. **工作台**：右上角选 Windchill 版本 → 拖入 `.java` 模型源码 → 提交
-2. **排队**：没有匹配版本的空闲机器时，任务留在队列，页面显示位置与预计等待
-3. **执行**：调度器按「优先级 → 入队时间」取队首，匹配空闲且版本兼容的节点
+1. **工作台**：选定建模机（及版本）→ 拖入 `.java` 模型源码 → 提交
+2. **排队**：指定机忙碌或离线时，任务留在队列等待该机，页面显示位置与预计等待
+3. **执行**：调度器按「优先级 → 入队时间」取队首，**只派给用户指定的节点**
 4. **看日志**：任务详情页实时输出四步流水线（准备目录 → 上传模型 → 生成代码 → 收集结果），
    支持级别过滤、关键词过滤、断线自动补发
 5. **下载结果**：完成后在线预览文件清单或打包 ZIP 下载
@@ -52,9 +93,9 @@ wind-modeling-server                      # 默认 0.0.0.0:8080
 
 ---
 
-## 建模机配置（Hub 直连节点）
+## 建模机配置（SSH 直连，可选）
 
-`modeling.servers.yaml` 是**建模机清单的唯一事实源**，平台启动时自动同步到数据库：
+完整 Windchill 环境仍可用 SSH 接入。`modeling.servers.yaml` 是**建模机清单的唯一事实源**，平台启动时自动同步到数据库：
 
 ```yaml
 default: lab-wc11
@@ -77,14 +118,15 @@ servers:
 - 改了 yaml 后重启平台即可（`wind-modeling-server --sync-only` 可只做同步不启服务）
 - yaml 里删掉的机器会被自动停用（历史任务关联保留）
 - 也可以在「建模机」页面临时停用 / 改版本能力，不必改文件
+- 离线工具包（`kind: local`）写法见上文「主推：离线建模机」
 
 ---
 
-## 自建 Agent（用户把自己的建模机接进来）
+## 自建 Agent（可选：用户把自己的建模机接进来）
 
-适合：建模机在你的内网 / NAT 后面，或你不愿把 SSH 密码交给平台。
+适合：建模机在你的内网 / NAT 后面，或你不愿把 SSH 密码交给平台。日常拉模优先用离线建模机。
 
-**推荐接入**
+**接入步骤**
 
 1. Hub 管理员：`python scripts/prepare_agent_bins.py`（`data/agent/`：Windows exe + 源码 zip）。
 2. 用户：建模机页 → 生成注册码 → **接入 Agent** → 填表：
@@ -113,7 +155,7 @@ wind-modeling-server --sync-only          # 只同步建模机清单
 wind-modeling-server --database-url postgresql+psycopg://user:pw@host/db   # 换库
 wind-modeling-server --reload             # 开发模式
 
-# 离线建模
+# 离线建模 CLI（对接 yaml 中的服务器，与平台任务无关）
 cp modeling.cli.example.yaml modeling.cli.yaml   # 可选：本地路径默认
 wind-modeling list
 wind-modeling run --server lab-wc11 --root ./model --out ./dist
@@ -206,14 +248,14 @@ src/wind_modeling/
   servers.py     建模机清单（modeling.servers.yaml）
   api.py         对外库门面（ModelingSession + 四步 + run_pipeline）
   db/            SQLAlchemy 模型、会话、迁移、仓储
-  execution/     平台编排：runner / ssh_backend / protocol / logbus
+  execution/     平台编排：runner / ssh_backend / local_backend / protocol / logbus
   scheduler/     排队 / 派发 / 巡检 / 失联转移（任务状态的唯一写入方）
   services/      任务 / 建模机 / 注册码 / 类名解析 / 上传 / 产物保留
   worker_agent/  Agent：gateway（Hub 侧）/ runtime / cli（Agent 侧）
   api_app/       FastAPI 路由（薄）
   static/        前端（无构建步骤的 ES Modules，随包分发）
 tests/           单元 + 集成测试（pytest）
-docs/            设计方案 / 实施计划 / 工程红线 / 部署运维
+docs/            设计方案 / 实施计划 / 工程红线 / 部署运维 / images
 data/            数据库、上传件、结果、日志（自动创建）
 ```
 

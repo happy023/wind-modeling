@@ -38,11 +38,11 @@ servers:
     timeout: 60
     wc_versions: ["10.2"]
 
-  # --- 本机离线工具包（local）：Hub 本机调 modeling.ps1，无需虚拟机 / SSH ---
+  # --- 本机离线工具包（local，主推）：Hub 本机调工具包，无需虚拟机 / SSH / Agent ---
   # local-wc11:
   #   kind: local
-  #   label: "本机 WC11 离线包"
-  #   toolkit_root: D:/vm/windchill-model-toolkit-11
+  #   label: "云端 WC11 离线建模机"
+  #   toolkit_root: D:/vm/windchill-model-toolkit-11   # Linux 例：/opt/wc11-offline
   #   wc_versions: ["11.0"]
   #   concurrency: 1
   #   enabled: true
