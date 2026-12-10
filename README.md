@@ -1,5 +1,7 @@
 # Windchill 拉模在线建模平台
 
+**语言：** **中文** | [English](README.en.md)
+
 把「拉 Windchill 模型」这件事变成一个**多版本可选、多人并发、排队有序、过程可见**的在线服务。
 
 - **主推：离线建模机（`kind: local`）**：Hub 本机直接调离线工具包（无需虚拟机 / SSH / Agent），上传 `.java` → 生成 class / ClassInfo / SQL，过程与结果全在任务详情页可见
