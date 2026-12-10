@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Windchill 拉模 · 在线建模平台</title>
-    <meta name="description" content="Windchill 拉模在线建模平台：指定建模机、上传 Java 源码、排队执行、查看日志与下载结果。">
+    <meta name="description" content="Windchill 拉模在线建模平台：主推离线建模机，指定建模机上传 Java 源码，排队执行、查看日志与下载结果。">
     <link rel="stylesheet" href="/static/css/landing.css">
     <link rel="icon"
         href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%233d4a8f'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif'>W</text></svg>">
@@ -33,11 +33,12 @@
         <section class="lp-hero">
             <h1>在线建模平台</h1>
             <p class="lp-lead">
-                Web 端提交 Windchill 建模任务：指定一台建模机，上传 Java 源码，
-                由该机执行建模，结果与日志回传到平台。
+                主推<strong>离线建模机</strong>：Hub 本机调用离线工具包，无需完整 Windchill 虚拟机。
+                指定一台建模机，上传 Java 源码，由该机执行建模，结果与日志回传到平台。
             </p>
             <div class="lp-actions">
                 <a class="lp-btn lp-btn-primary" href="/app/#/workbench">进入控制台</a>
+                <a class="lp-btn" href="/docs#offline">离线建模说明</a>
             </div>
         </section>
 
@@ -45,6 +46,10 @@
             <div class="lp-wrap">
                 <h2>系统能力</h2>
                 <div class="lp-cards">
+                    <article>
+                        <h3>离线建模机（主推）</h3>
+                        <p>在 <code>modeling.servers.yaml</code> 登记 <code>kind: local</code> 与工具包路径；Hub 本机直接建模，不依赖 SSH / Agent。</p>
+                    </article>
                     <article>
                         <h3>指定建模机</h3>
                         <p>每个任务绑定一台建模机；该机忙碌或离线时任务等待，不改派到其它节点。</p>
@@ -54,8 +59,12 @@
                         <p>按建模机声明的 Windchill 版本做匹配；不匹配则该任务在该机上不会被派发。</p>
                     </article>
                     <article>
-                        <h3>接入方式</h3>
-                        <p>Hub SSH 直连（凭据在平台侧），或建模机上的 Agent 主动连接平台（凭据可留在本机）。</p>
+                        <h3>其它接入方式</h3>
+                        <p>完整环境可用 Hub SSH 直连，或建模机 Agent 主动连平台（适合内网 / NAT，凭据可留本机）。</p>
+                    </article>
+                    <article>
+                        <h3>过程与结果</h3>
+                        <p>任务详情实时日志、流水线进度、产物在线预览与打包下载。</p>
                     </article>
                     <article>
                         <h3>身份与可见性</h3>

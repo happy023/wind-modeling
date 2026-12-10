@@ -193,6 +193,20 @@ a {
     filter: brightness(1.06);
 }
 
+.lp-btn:not(.lp-btn-primary) {
+    border-color: var(--lp-line);
+    color: var(--lp-ink);
+    background: var(--lp-surface);
+}
+
+.lp-btn:not(.lp-btn-primary):hover {
+    border-color: var(--lp-faint);
+}
+
+.lp-cards code {
+    font-size: 0.92em;
+}
+
 /* —— 系统能力 —— */
 .lp-section {
     padding: 36px 0 48px;

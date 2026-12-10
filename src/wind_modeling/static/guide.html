@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>文档 · Windchill 拉模</title>
-    <meta name="description" content="Agent 接入、系统架构、调度规则。">
+    <meta name="description" content="离线建模机、系统架构、调度规则、Agent 接入。">
     <link rel="stylesheet" href="/static/css/guide.css">
     <link rel="icon"
         href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%233d4a8f'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif'>W</text></svg>">
@@ -17,7 +17,8 @@
             <a class="gd-brand" href="/">Windchill 拉模</a>
             <p class="gd-side-label">文档</p>
             <nav class="gd-nav" id="gd-nav">
-                <a href="#architecture" data-section="architecture" class="active">架构</a>
+                <a href="#offline" data-section="offline" class="active">离线建模机</a>
+                <a href="#architecture" data-section="architecture">架构</a>
                 <a href="#scheduling" data-section="scheduling">调度与指定机</a>
                 <a href="#roles" data-section="roles">身份与权限</a>
                 <a href="#agent" data-section="agent">接入 Agent</a>
@@ -29,10 +30,217 @@
         </aside>
 
         <main class="gd-main">
+            <article class="gd-article" id="offline">
+                <h1>离线建模机（主推）</h1>
+                <p>
+                    日常拉模优先使用<strong>本机离线工具包</strong>（<code>kind: local</code>）：
+                    Hub 直接调用工具包目录，不依赖完整 Windchill 虚拟机，也不需要 SSH 或 Agent。
+                </p>
+
+                <h2>与其它节点对比</h2>
+                <table>
+                    <thead>
+                        <tr><th></th><th>离线建模机（主推）</th><th>SSH / Agent</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>依赖</td>
+                            <td>本机工具包目录</td>
+                            <td>完整 Windchill 环境 + 网络</td>
+                        </tr>
+                        <tr>
+                            <td>凭据</td>
+                            <td>无 SSH / 无 Agent 密钥</td>
+                            <td>SSH 密码或 Agent 配对</td>
+                        </tr>
+                        <tr>
+                            <td>适用</td>
+                            <td>日常拉模、云端共享工具包</td>
+                            <td>必须对真实 WC 环境建模时</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h2>配置</h2>
+                <p>在 <code>modeling.servers.yaml</code> 中登记（复制示例后取消注释并改路径）：</p>
+                <pre><code>default: local-wc11
+
+servers:
+  local-wc11:
+    kind: local
+    label: "云端 WC11 离线建模机"
+    toolkit_root: D:/vm/windchill-model-toolkit-11   # Linux 例：/opt/wc11-offline
+    wc_versions: ["11.0"]
+    concurrency: 1
+    enabled: true</code></pre>
+                <ul>
+                    <li>必填 <code>toolkit_root</code>；不需要 <code>host</code> / <code>user</code> / <code>password</code>。</li>
+                    <li>健康探测检查工具包入口、<code>windchill/bin/tools.xml</code> 与捆绑 JDK 是否齐全。</li>
+                    <li>一机一任务；同一 <code>toolkit_root</code> 另有文件锁，避免配置重复指向时目录冲突。</li>
+                    <li>多版本 = 多个工具包目录 → yaml 多条 → 多台离线建模机。</li>
+                </ul>
+
+                <h2>使用</h2>
+                <ol>
+                    <li>工作台选定该离线建模机，上传含 <code>package</code> / <code>class</code> 声明的 <code>.java</code> 源码并提交。</li>
+                    <li>任务只派给指定机；忙碌或离线则等待，不改派其它节点。</li>
+                    <li>任务详情可看实时日志与产物清单，完成后打包下载。</li>
+                </ol>
+                <p>仓库 README 与示例清单见 <code>README.md</code>、<code>modeling.servers.example.yaml</code>。</p>
+            </article>
+
+            <article class="gd-article" id="architecture" hidden>
+                <h1>架构</h1>
+                <p>系统分两层：可被 CLI 复用的建模库，以及 Web 平台（API、调度、持久化、前端）。</p>
+
+                <h2>User · Hub · Worker</h2>
+                <p>
+                    <strong>User</strong> 经浏览器访问 Hub；
+                    <strong>Hub</strong>（中心服务）负责任务入库、排队与派发；
+                    <strong>Worker</strong> 是实际跑建模的节点（主推本机离线工具包，亦可 SSH / Agent）。
+                    每个任务由 User 指定一台 Worker，Hub 只向该机派发。
+                </p>
+                <figure class="gd-diagram" aria-label="User Hub Worker 关系">
+                    <svg viewBox="0 0 720 320" xmlns="http://www.w3.org/2000/svg" role="img">
+                        <rect width="720" height="320" fill="#f8f9fc"/>
+                        <!-- User -->
+                        <rect x="24" y="124" width="140" height="72" rx="10" fill="#fff" stroke="#3d4a8f" stroke-width="1.5"/>
+                        <text x="94" y="156" text-anchor="middle" fill="#1a2233" font-size="15" font-weight="600" font-family="sans-serif">User</text>
+                        <text x="94" y="176" text-anchor="middle" fill="#5c6b82" font-size="11" font-family="sans-serif">浏览器 / 控制台</text>
+                        <!-- Hub -->
+                        <rect x="250" y="108" width="180" height="104" rx="10" fill="#fff" stroke="#3d4a8f" stroke-width="1.5"/>
+                        <text x="340" y="146" text-anchor="middle" fill="#1a2233" font-size="15" font-weight="600" font-family="sans-serif">Hub（Host）</text>
+                        <text x="340" y="168" text-anchor="middle" fill="#5c6b82" font-size="11" font-family="sans-serif">API · 调度 · 存储</text>
+                        <text x="340" y="186" text-anchor="middle" fill="#5c6b82" font-size="11" font-family="sans-serif">指定机派发</text>
+                        <!-- Offline local -->
+                        <rect x="520" y="16" width="176" height="72" rx="10" fill="#fff" stroke="#3d4a8f" stroke-width="1.75"/>
+                        <text x="608" y="44" text-anchor="middle" fill="#1a2233" font-size="14" font-weight="600" font-family="sans-serif">离线工具包</text>
+                        <text x="608" y="64" text-anchor="middle" fill="#5c6b82" font-size="11" font-family="sans-serif">local · 主推</text>
+                        <!-- Worker SSH -->
+                        <rect x="520" y="124" width="176" height="72" rx="10" fill="#fff" stroke="#5c6b82" stroke-width="1.5"/>
+                        <text x="608" y="152" text-anchor="middle" fill="#1a2233" font-size="14" font-weight="600" font-family="sans-serif">Worker SSH</text>
+                        <text x="608" y="172" text-anchor="middle" fill="#5c6b82" font-size="11" font-family="sans-serif">Hub 主动连 · 可选</text>
+                        <!-- Worker Agent -->
+                        <rect x="520" y="232" width="176" height="72" rx="10" fill="#fff" stroke="#5c6b82" stroke-width="1.5"/>
+                        <text x="608" y="260" text-anchor="middle" fill="#1a2233" font-size="14" font-weight="600" font-family="sans-serif">Worker Agent</text>
+                        <text x="608" y="280" text-anchor="middle" fill="#5c6b82" font-size="11" font-family="sans-serif">主动连 Hub · 可选</text>
+                        <!-- arrows User ↔ Hub -->
+                        <path d="M168 152 H240" stroke="#3d4a8f" stroke-width="1.75" fill="none" marker-end="url(#gd-arr)"/>
+                        <path d="M240 176 H168" stroke="#3d4a8f" stroke-width="1.25" fill="none" stroke-dasharray="4 3" marker-end="url(#gd-arr)"/>
+                        <text x="204" y="142" text-anchor="middle" fill="#3d4a8f" font-size="10" font-family="sans-serif">HTTP / WS</text>
+                        <text x="204" y="196" text-anchor="middle" fill="#5c6b82" font-size="10" font-family="sans-serif">日志 / 结果</text>
+                        <!-- Hub → Offline -->
+                        <path d="M430 130 C470 90, 500 60, 520 52" stroke="#3d4a8f" stroke-width="1.75" fill="none" marker-end="url(#gd-arr)"/>
+                        <text x="470" y="78" text-anchor="middle" fill="#3d4a8f" font-size="10" font-family="sans-serif">本机调用</text>
+                        <!-- Hub → SSH -->
+                        <path d="M430 160 H520" stroke="#5c6b82" stroke-width="1.5" fill="none" marker-end="url(#gd-arr-muted)"/>
+                        <text x="475" y="152" text-anchor="middle" fill="#5c6b82" font-size="10" font-family="sans-serif">SSH 拉</text>
+                        <!-- Agent → Hub -->
+                        <path d="M520 260 H430" stroke="#5c6b82" stroke-width="1.5" fill="none" marker-end="url(#gd-arr-muted)"/>
+                        <text x="475" y="282" text-anchor="middle" fill="#5c6b82" font-size="10" font-family="sans-serif">WS 推</text>
+                        <defs>
+                            <marker id="gd-arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                                <path d="M0,0 L6,3 L0,6 Z" fill="#3d4a8f"/>
+                            </marker>
+                            <marker id="gd-arr-muted" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                                <path d="M0,0 L6,3 L0,6 Z" fill="#5c6b82"/>
+                            </marker>
+                        </defs>
+                    </svg>
+                </figure>
+                <ul>
+                    <li>任务归属 User（游客进共享池）；可见性按角色隔离。</li>
+                    <li>任务记录绑定 <code>preferred_worker_id</code>；Hub 不自动换机。</li>
+                    <li>离线 Worker：工具包在 Hub 本机；SSH：凭据在 Hub；Agent：出站连 Hub，凭据可留本机。</li>
+                </ul>
+
+                <h2>模块划分</h2>
+                <pre><code>api_app/        HTTP / WebSocket，参数校验与序列化
+services/       任务、用户、建模机、上传、保留策略等用例
+scheduler/      排队与派发；任务执行状态的唯一写入方
+execution/      执行后端（local / SSH / Agent 网关）与日志总线
+worker_agent/   Agent 运行时与 Hub 侧网关
+db/             ORM、迁移、仓储
+core/           纯领域类型与规则（无 IO）
+engine/         与 Windchill 交互的执行引擎（实测资产）
+static/         前端（首页、文档站、控制台）</code></pre>
+
+                <h2>依赖方向</h2>
+                <pre><code>api_app → services → db → core
+scheduler → services + execution → core
+worker_agent → services + core</code></pre>
+                <ul>
+                    <li><code>core</code> 不依赖 FastAPI / SQLAlchemy / 网络库。</li>
+                    <li><code>services</code> 不依赖 FastAPI；HTTP 错误翻译只在 <code>api_app</code>。</li>
+                    <li>任务执行状态只由调度器（经仓储条件更新）写入，避免多处改状态。</li>
+                </ul>
+
+                <h2>执行链路</h2>
+                <pre><code>调度器 → local 后端 / SSH 后端 / Agent 网关
+       → 执行编排（步骤进度、取消点、日志注入）
+       → 工具包或引擎（在节点上完成建模）</code></pre>
+                <p>三种后端共用同一调度器、同一任务状态机与同一套进度约定；差别在执行通道。</p>
+
+                <h2>数据库</h2>
+                <p>通过 <code>WIND_MODELING_DATABASE_URL</code> 切换 SQLite / PostgreSQL / MySQL。业务主键使用应用侧 ULID；避免方言专用 SQL 与 <code>SELECT FOR UPDATE</code>。并发抢占用条件更新（例如仅当节点空闲时写入当前任务）。</p>
+                <p>更细的工程约束见仓库 <code>docs/ARCHITECTURE.md</code>。</p>
+            </article>
+
+            <article class="gd-article" id="scheduling" hidden>
+                <h1>调度与指定机</h1>
+
+                <h2>必须指定建模机</h2>
+                <p>创建任务时必须提供目标建模机 ID。未指定会被拒绝。调度器只会把任务派给该 ID 对应节点；不会「自动挑选任意空闲机」。</p>
+
+                <h2>等待与重试</h2>
+                <ul>
+                    <li>目标机忙碌或离线：任务保持排队，等待该机。</li>
+                    <li>版本能力不匹配：不会派发到该机，任务继续等待（不会改派其它机）。</li>
+                    <li>执行中失联且允许重试：任务重新入队，仍绑定原建模机。</li>
+                </ul>
+
+                <h2>并行</h2>
+                <p>单机默认并发为 1（Windchill 侧通常不可并行；离线工具包目录亦不可并发）。多机并行来自「不同任务绑定不同机」，而不是同一任务在机间迁移。</p>
+
+                <h2>版本匹配</h2>
+                <ul>
+                    <li>离线 / SSH 节点：版本来自清单配置（或由工具包 / <code>wt_home</code> 路径推断）。</li>
+                    <li>Agent 节点：配对码允许的版本与 Agent 上报取交集（有码限制时以码为准）。</li>
+                </ul>
+            </article>
+
+            <article class="gd-article" id="roles" hidden>
+                <h1>身份与权限</h1>
+                <table>
+                    <thead>
+                        <tr><th>身份</th><th>任务可见性</th><th>其它</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>游客（未登录）</td>
+                            <td>共享游客池（无归属用户的任务）</td>
+                            <td>可提交；排队优先级较低</td>
+                        </tr>
+                        <tr>
+                            <td>登录用户</td>
+                            <td>仅自己的任务</td>
+                            <td>可发邀请码；排队优先于游客</td>
+                        </tr>
+                        <tr>
+                            <td>管理员</td>
+                            <td>全部任务</td>
+                            <td>监控、用户管理、建模机写操作、Agent 配对码、OpenAPI（<code>/api/docs</code>）</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p>管理员账号可通过环境变量 <code>WIND_MODELING_BOOTSTRAP_ADMIN</code> 在启动时种子创建；邀请注册得到的角色固定为普通用户。</p>
+            </article>
+
             <article class="gd-article" id="agent" hidden>
                 <h1>接入自己的建模机（Agent）</h1>
-                <p>任务可在两类节点上执行：</p>
+                <p>任务可在三类节点上执行（日常优先离线建模机，见「离线建模机」）：</p>
                 <ul>
+                    <li><strong>离线工具包（local）</strong>：Hub 本机调用工具包；无 SSH / Agent。</li>
                     <li><strong>SSH 节点</strong>：平台主动 SSH 到建模机。需要平台能访问该主机，并持有登录凭据（通常写在 <code>modeling.servers.yaml</code>）。</li>
                     <li><strong>Agent 节点</strong>：建模机上的进程主动连接平台 WebSocket。适合内网 / NAT；SSH 密码可只保存在本机配置，不必交给 Hub。</li>
                 </ul>
@@ -89,150 +297,13 @@
                 <p>任务签名：<code>sig = hex(HMAC-SHA256(worker_key, "{job_id}|{expires_at}"))</code>。过期或篡改会被拒绝。</p>
                 <p>参考实现：<code>src/wind_modeling/execution/protocol.py</code>、<code>worker_agent/runtime.py</code>；仓库说明见 <code>docs/AGENT.md</code>。</p>
             </article>
-
-            <article class="gd-article" id="architecture">
-                <h1>架构</h1>
-                <p>系统分两层：可被 CLI 复用的建模库，以及 Web 平台（API、调度、持久化、前端）。</p>
-
-                <h2>User · Hub · Worker</h2>
-                <p>
-                    <strong>User</strong> 经浏览器访问 Hub；
-                    <strong>Hub</strong>（中心服务）负责任务入库、排队与派发；
-                    <strong>Worker</strong> 是实际跑 Windchill 建模的节点。
-                    每个任务由 User 指定一台 Worker，Hub 只向该机派发。
-                </p>
-                <figure class="gd-diagram" aria-label="User Hub Worker 关系">
-                    <svg viewBox="0 0 720 280" xmlns="http://www.w3.org/2000/svg" role="img">
-                        <rect width="720" height="280" fill="#f8f9fc"/>
-                        <!-- User -->
-                        <rect x="24" y="96" width="140" height="72" rx="10" fill="#fff" stroke="#3d4a8f" stroke-width="1.5"/>
-                        <text x="94" y="128" text-anchor="middle" fill="#1a2233" font-size="15" font-weight="600" font-family="sans-serif">User</text>
-                        <text x="94" y="148" text-anchor="middle" fill="#5c6b82" font-size="11" font-family="sans-serif">浏览器 / 控制台</text>
-                        <!-- Hub -->
-                        <rect x="260" y="80" width="180" height="104" rx="10" fill="#fff" stroke="#3d4a8f" stroke-width="1.5"/>
-                        <text x="350" y="118" text-anchor="middle" fill="#1a2233" font-size="15" font-weight="600" font-family="sans-serif">Hub（Host）</text>
-                        <text x="350" y="140" text-anchor="middle" fill="#5c6b82" font-size="11" font-family="sans-serif">API · 调度 · 存储</text>
-                        <text x="350" y="158" text-anchor="middle" fill="#5c6b82" font-size="11" font-family="sans-serif">指定机派发</text>
-                        <!-- Worker A SSH -->
-                        <rect x="540" y="28" width="156" height="72" rx="10" fill="#fff" stroke="#5c6b82" stroke-width="1.5"/>
-                        <text x="618" y="58" text-anchor="middle" fill="#1a2233" font-size="14" font-weight="600" font-family="sans-serif">Worker A</text>
-                        <text x="618" y="78" text-anchor="middle" fill="#5c6b82" font-size="11" font-family="sans-serif">SSH · Hub 主动连</text>
-                        <!-- Worker B Agent -->
-                        <rect x="540" y="180" width="156" height="72" rx="10" fill="#fff" stroke="#5c6b82" stroke-width="1.5"/>
-                        <text x="618" y="210" text-anchor="middle" fill="#1a2233" font-size="14" font-weight="600" font-family="sans-serif">Worker B</text>
-                        <text x="618" y="230" text-anchor="middle" fill="#5c6b82" font-size="11" font-family="sans-serif">Agent · 主动连 Hub</text>
-                        <!-- arrows User ↔ Hub -->
-                        <path d="M168 124 H250" stroke="#3d4a8f" stroke-width="1.75" fill="none" marker-end="url(#gd-arr)"/>
-                        <path d="M250 148 H168" stroke="#3d4a8f" stroke-width="1.25" fill="none" stroke-dasharray="4 3" marker-end="url(#gd-arr)"/>
-                        <text x="209" y="114" text-anchor="middle" fill="#3d4a8f" font-size="10" font-family="sans-serif">HTTP / WS</text>
-                        <text x="209" y="168" text-anchor="middle" fill="#5c6b82" font-size="10" font-family="sans-serif">日志 / 结果</text>
-                        <!-- Hub → Worker A SSH -->
-                        <path d="M440 110 H540" stroke="#3d4a8f" stroke-width="1.75" fill="none" marker-end="url(#gd-arr)"/>
-                        <text x="490" y="100" text-anchor="middle" fill="#3d4a8f" font-size="10" font-family="sans-serif">SSH 拉</text>
-                        <!-- Worker B → Hub Agent -->
-                        <path d="M540 210 H440" stroke="#3d4a8f" stroke-width="1.75" fill="none" marker-end="url(#gd-arr)"/>
-                        <text x="490" y="232" text-anchor="middle" fill="#3d4a8f" font-size="10" font-family="sans-serif">WS 推</text>
-                        <defs>
-                            <marker id="gd-arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-                                <path d="M0,0 L6,3 L0,6 Z" fill="#3d4a8f"/>
-                            </marker>
-                        </defs>
-                    </svg>
-                </figure>
-                <ul>
-                    <li>任务归属 User（游客进共享池）；可见性按角色隔离。</li>
-                    <li>任务记录绑定 <code>preferred_worker_id</code>；Hub 不自动换机。</li>
-                    <li>SSH Worker：凭据在 Hub；Agent Worker：出站连 Hub，凭据可留本机。</li>
-                </ul>
-
-                <h2>模块划分</h2>
-                <pre><code>api_app/        HTTP / WebSocket，参数校验与序列化
-services/       任务、用户、建模机、上传、保留策略等用例
-scheduler/      排队与派发；任务执行状态的唯一写入方
-execution/      执行后端（SSH / Agent 网关）与日志总线
-worker_agent/   Agent 运行时与 Hub 侧网关
-db/             ORM、迁移、仓储
-core/           纯领域类型与规则（无 IO）
-engine/         与 Windchill 交互的执行引擎（实测资产）
-static/         前端（首页、文档站、控制台）</code></pre>
-
-                <h2>依赖方向</h2>
-                <pre><code>api_app → services → db → core
-scheduler → services + execution → core
-worker_agent → services + core</code></pre>
-                <ul>
-                    <li><code>core</code> 不依赖 FastAPI / SQLAlchemy / 网络库。</li>
-                    <li><code>services</code> 不依赖 FastAPI；HTTP 错误翻译只在 <code>api_app</code>。</li>
-                    <li>任务执行状态只由调度器（经仓储条件更新）写入，避免多处改状态。</li>
-                </ul>
-
-                <h2>执行链路</h2>
-                <pre><code>调度器 → SSH 后端 / Agent 网关
-       → 执行编排（步骤进度、取消点、日志注入）
-       → 引擎（在建模机上完成建模流程）</code></pre>
-                <p>SSH 与 Agent 共用同一调度器、同一任务状态机与同一套步骤编排；差别只在传输通道。</p>
-
-                <h2>数据库</h2>
-                <p>通过 <code>WIND_MODELING_DATABASE_URL</code> 切换 SQLite / PostgreSQL / MySQL。业务主键使用应用侧 ULID；避免方言专用 SQL 与 <code>SELECT FOR UPDATE</code>。并发抢占用条件更新（例如仅当节点空闲时写入当前任务）。</p>
-                <p>更细的工程约束见仓库 <code>docs/ARCHITECTURE.md</code>。</p>
-            </article>
-
-            <article class="gd-article" id="scheduling" hidden>
-                <h1>调度与指定机</h1>
-
-                <h2>必须指定建模机</h2>
-                <p>创建任务时必须提供目标建模机 ID。未指定会被拒绝。调度器只会把任务派给该 ID 对应节点；不会「自动挑选任意空闲机」。</p>
-
-                <h2>等待与重试</h2>
-                <ul>
-                    <li>目标机忙碌或离线：任务保持排队，等待该机。</li>
-                    <li>版本能力不匹配：不会派发到该机，任务继续等待（不会改派其它机）。</li>
-                    <li>执行中失联且允许重试：任务重新入队，仍绑定原建模机。</li>
-                </ul>
-
-                <h2>并行</h2>
-                <p>单机默认并发为 1（Windchill 侧通常不可并行）。多机并行来自「不同任务绑定不同机」，而不是同一任务在机间迁移。</p>
-
-                <h2>版本匹配</h2>
-                <ul>
-                    <li>SSH 节点：版本来自清单配置（或由 <code>wt_home</code> 路径推断）。</li>
-                    <li>Agent 节点：配对码允许的版本与 Agent 上报取交集（有码限制时以码为准）。</li>
-                </ul>
-            </article>
-
-            <article class="gd-article" id="roles" hidden>
-                <h1>身份与权限</h1>
-                <table>
-                    <thead>
-                        <tr><th>身份</th><th>任务可见性</th><th>其它</th></tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td>游客（未登录）</td>
-                            <td>共享游客池（无归属用户的任务）</td>
-                            <td>可提交；排队优先级较低</td>
-                        </tr>
-                        <tr>
-                            <td>登录用户</td>
-                            <td>仅自己的任务</td>
-                            <td>可发邀请码；排队优先于游客</td>
-                        </tr>
-                        <tr>
-                            <td>管理员</td>
-                            <td>全部任务</td>
-                            <td>监控、用户管理、建模机写操作、Agent 配对码、OpenAPI（<code>/api/docs</code>）</td>
-                        </tr>
-                    </tbody>
-                </table>
-                <p>管理员账号可通过环境变量 <code>WIND_MODELING_BOOTSTRAP_ADMIN</code> 在启动时种子创建；邀请注册得到的角色固定为普通用户。</p>
-            </article>
         </main>
     </div>
 
     <script>
         const nav = document.getElementById('gd-nav');
         const articles = [...document.querySelectorAll('.gd-article')];
-        const defaultId = nav.querySelector('a[data-section]')?.dataset.section || 'architecture';
+        const defaultId = nav.querySelector('a[data-section]')?.dataset.section || 'offline';
 
         function show(id) {
             const target = articles.some((el) => el.id === id) ? id : defaultId;
