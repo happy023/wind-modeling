@@ -1,0 +1,52 @@
+# 建模服务器清单（与业务 Windchill / 项目 profile 无关）
+#
+# 本文件是「建模机」的唯一事实源：平台启动时自动同步进 workers 表，
+# Web 端的版本选择 / 排队调度 / 监控全部基于这里。
+#
+# 用法：
+#   1. 复制本文件为 modeling.servers.yaml（同目录，已 gitignore）
+#   2. 填写 host / 密码等；default 填默认机 id
+#   3. 环境变量 WIND_MODELING_SERVERS 可指向任意路径覆盖
+#
+# 调用方：wind-modeling 平台、wind-modeling 库、windchill-cli `wc model`。
+
+default: lab-wc11
+
+servers:
+  # --- Hub 直连（ssh）节点：平台主动 SSH 上去执行，建模机上无需安装任何东西 ---
+  lab-wc11:
+    label: "实验室 WC11 建模机"
+    host: 192.168.1.100
+    user: root
+    password: "change-me"
+    port: 22
+    wt_home: /ptc/Windchill_11.0/Windchill
+    # os: linux   # 可选：linux / windows；省略则连接后自动探测
+    timeout: 60
+    wc_versions: ["11.0"]      # 该机能产出 11.0 的 class；省略则从 wt_home 推断
+    concurrency: 1             # Windchill 不支持并发，保持 1
+    enabled: true
+
+  win-wc10:
+    label: "Windows WC10.2 建模机"
+    host: 192.168.1.50
+    user: Administrator
+    password: "change-me"
+    port: 22
+    wt_home: C:/ptc/Windchill_10.2/Windchill
+    os: windows
+    timeout: 60
+    wc_versions: ["10.2"]
+
+  # --- 本机离线工具包（local）：Hub 本机调 modeling.ps1，无需虚拟机 / SSH ---
+  # local-wc11:
+  #   kind: local
+  #   label: "本机 WC11 离线包"
+  #   toolkit_root: D:/vm/windchill-model-toolkit-11
+  #   wc_versions: ["11.0"]
+  #   concurrency: 1
+  #   enabled: true
+
+  # --- Agent 节点：不在这里配 ---
+  # 用户在自己的建模机上跑 worker/wind_modeling_worker.py，
+  # 用「建模机管理 → 生成注册码」授权后反向连入平台，凭据不出用户本地。

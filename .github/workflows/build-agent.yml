@@ -1,0 +1,82 @@
+# 打 Windows + Linux Agent 单文件，供发布/部署拷贝到 data/agent/
+name: build-agent
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+    paths:
+      - "src/wind_modeling/worker_agent/**"
+      - "src/wind_modeling/execution/protocol.py"
+      - "src/wind_modeling/execution/runner.py"
+      - "src/wind_modeling/engine/**"
+      - "src/wind_modeling/session.py"
+      - "scripts/build_worker_bin.py"
+      - "scripts/wm_worker_entry.py"
+      - "scripts/prepare_agent_bins.py"
+      - "docker/Dockerfile.agent"
+      - "pyproject.toml"
+      - ".github/workflows/build-agent.yml"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: |
+          python -m pip install -U pip
+          pip install "pyinstaller>=6.0" "paramiko>=2.12" "websockets>=12" "PyYAML>=6" "pydantic>=2.7" "pydantic-settings>=2.3"
+      - name: Build
+        run: python scripts/build_worker_bin.py --out-dir dist/agent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wm-worker-windows
+          path: dist/agent/wm-worker-windows-amd64.exe
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils
+          python -m pip install -U pip
+          pip install "pyinstaller>=6.0" "paramiko>=2.12" "websockets>=12" "PyYAML>=6" "pydantic>=2.7" "pydantic-settings>=2.3"
+      - name: Build
+        run: python scripts/build_worker_bin.py --out-dir dist/agent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wm-worker-linux
+          path: |
+            dist/agent/wm-worker-linux-amd64
+            dist/agent/wm-worker
+
+  package:
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Assemble
+        run: |
+          mkdir -p data/agent
+          cp artifacts/wm-worker-windows/wm-worker-windows-amd64.exe data/agent/
+          cp artifacts/wm-worker-windows/wm-worker-windows-amd64.exe data/agent/wm-worker.exe
+          cp artifacts/wm-worker-linux/wm-worker-linux-amd64 data/agent/ || cp artifacts/wm-worker-linux/wm-worker data/agent/wm-worker-linux-amd64
+          cp data/agent/wm-worker-linux-amd64 data/agent/wm-worker
+          chmod +x data/agent/wm-worker-linux-amd64 data/agent/wm-worker
+          ls -la data/agent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wm-agent-bins
+          path: data/agent/*

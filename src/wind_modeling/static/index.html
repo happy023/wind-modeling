@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Windchill 拉模在线建模平台</title>
+    <meta name="description" content="多版本建模机选择、排队调度、实时日志、结果下载">
+    <link rel="stylesheet" href="/static/css/app.css">
+    <link rel="icon"
+        href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%234f46e5'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif'>W</text></svg>">
+</head>
+
+<body>
+    <div class="app-shell">
+        <!-- ── 侧边导航 ─────────────────────────────────────────── -->
+        <aside class="sidebar" id="sidebar">
+            <div class="brand">
+                <span class="brand-mark">W</span>
+                <span class="brand-text">
+                    <strong>Windchill 拉模</strong>
+                    <small>在线建模平台</small>
+                </span>
+            </div>
+
+            <nav class="nav" id="nav">
+                <a class="nav-item" href="#/workbench" data-route="workbench">
+                    <span class="nav-icon">▲</span><span>工作台</span>
+                </a>
+                <a class="nav-item" href="#/jobs" data-route="jobs">
+                    <span class="nav-icon">▤</span><span>任务</span>
+                    <span class="nav-badge" id="nav-job-badge" hidden>0</span>
+                </a>
+                <a class="nav-item" href="#/workers" data-route="workers">
+                    <span class="nav-icon">▣</span><span>建模机</span>
+                </a>
+                <a class="nav-item" href="#/monitor" data-route="monitor" id="nav-monitor" hidden>
+                    <span class="nav-icon">◔</span><span data-i18n="monitor">监控</span>
+                </a>
+                <a class="nav-item" href="#/users" data-route="users" id="nav-users" hidden>
+                    <span class="nav-icon">☰</span><span data-i18n="users">用户</span>
+                </a>
+                <a class="nav-item" href="#/settings" data-route="settings" id="nav-settings" hidden>
+                    <span class="nav-icon">⚙</span><span data-i18n="settings">设置</span>
+                </a>
+                <a class="nav-item" href="#/account" data-route="account" id="nav-account" hidden>
+                    <span class="nav-icon">◇</span><span data-i18n="invite">邀请</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-foot">
+                <div class="status-pill" id="conn-status">
+                    <span class="dot"></span><span class="text">连接中…</span>
+                </div>
+                <div class="sidebar-meta" id="version-meta">—</div>
+            </div>
+        </aside>
+
+        <!-- ── 主区域 ──────────────────────────────────────────── -->
+        <div class="main">
+            <header class="topbar">
+                <button class="icon-btn only-mobile" id="menu-toggle" aria-label="菜单">☰</button>
+                <div class="topbar-title">
+                    <h1 id="page-title">工作台</h1>
+                    <p id="page-desc">上传模型源码并提交建模</p>
+                </div>
+                <div class="topbar-actions">
+                    <span class="faint" id="auth-label" style="margin-right:8px;font-size:13px">游客</span>
+                    <a class="btn btn-ghost btn-sm" id="auth-login" href="#/login">登录</a>
+                    <button class="btn btn-ghost btn-sm" id="auth-logout" hidden>退出</button>
+                    <button class="icon-btn" id="refresh-btn" title="刷新数据">↻</button>
+                </div>
+            </header>
+
+            <main class="content" id="view" aria-live="polite"></main>
+
+            <footer class="footer">
+                <span id="footer-left">Windchill 拉模在线建模平台</span>
+                <span class="footer-links">
+                    <a href="/">产品首页</a>
+                    <a href="/docs">文档</a>
+                    <a href="/api/docs" target="_blank" rel="noreferrer" id="link-openapi" hidden>OpenAPI</a>
+                    <button type="button" class="footer-link-btn" id="contact-admin">联系管理员</button>
+                </span>
+            </footer>
+        </div>
+    </div>
+
+    <div class="toast-stack" id="toasts"></div>
+    <div class="modal-root" id="modal-root" hidden></div>
+
+    <script type="module" src="/static/js/main.js"></script>
+</body>
+
+</html>

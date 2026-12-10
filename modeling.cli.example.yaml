@@ -1,0 +1,14 @@
+# 离线 CLI（wind-modeling）默认配置
+# 用法：复制为 modeling.cli.yaml（同目录，已 gitignore）后按需修改。
+# SSH 凭据仍只在 modeling.servers.yaml，本文件只管本地路径与默认机。
+
+# 建模机 id；null / 省略 = 使用 modeling.servers.yaml 的 default
+server: null
+
+# 本地源码目录（上传根）、结果目录（下载根）
+local_root: ./model
+local_base: ./dist
+
+# 可选：固定要拉的类；省略则从 local_root 扫描 .java
+# classes:
+#   - ext.app.process.model.BOPTableConfig

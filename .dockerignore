@@ -1,0 +1,17 @@
+.git
+.venv
+venv
+data
+build
+dist
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+*.egg-info
+.idea
+.reasonix
+model
+docs
+tests
+*.md
+!README.md

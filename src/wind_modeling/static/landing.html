@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Windchill 拉模 · 在线建模平台</title>
+    <meta name="description" content="Windchill 拉模在线建模平台：指定建模机、上传 Java 源码、排队执行、查看日志与下载结果。">
+    <link rel="stylesheet" href="/static/css/landing.css">
+    <link rel="icon"
+        href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%233d4a8f'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif'>W</text></svg>">
+</head>
+
+<body>
+    <header class="lp-nav">
+        <a class="lp-brand" href="/">
+            <span class="lp-mark">W</span>
+            <span class="lp-brand-text">
+                <strong>Windchill 拉模</strong>
+                <small>在线建模平台</small>
+            </span>
+        </a>
+        <div class="lp-nav-actions">
+            <a class="lp-nav-gitee" id="nav-gitee" href="#" target="_blank" rel="noreferrer" aria-label="Gitee" hidden>
+                <img src="https://gitee.com/static/images/logo-black.svg" alt="Gitee" width="72" height="20">
+            </a>
+            <a class="lp-nav-doc" href="/docs" target="_blank">文档</a>
+            <a class="lp-nav-auth" href="/app/#/workbench">进入控制台</a>
+        </div>
+    </header>
+
+    <main>
+        <section class="lp-hero">
+            <h1>在线建模平台</h1>
+            <p class="lp-lead">
+                Web 端提交 Windchill 建模任务：指定一台建模机，上传 Java 源码，
+                由该机执行建模，结果与日志回传到平台。
+            </p>
+            <div class="lp-actions">
+                <a class="lp-btn lp-btn-primary" href="/app/#/workbench">进入控制台</a>
+            </div>
+        </section>
+
+        <section class="lp-section">
+            <div class="lp-wrap">
+                <h2>系统能力</h2>
+                <div class="lp-cards">
+                    <article>
+                        <h3>指定建模机</h3>
+                        <p>每个任务绑定一台建模机；该机忙碌或离线时任务等待，不改派到其它节点。</p>
+                    </article>
+                    <article>
+                        <h3>版本能力</h3>
+                        <p>按建模机声明的 Windchill 版本做匹配；不匹配则该任务在该机上不会被派发。</p>
+                    </article>
+                    <article>
+                        <h3>接入方式</h3>
+                        <p>Hub SSH 直连（凭据在平台侧），或建模机上的 Agent 主动连接平台（凭据可留在本机）。</p>
+                    </article>
+                    <article>
+                        <h3>身份与可见性</h3>
+                        <p>未登录任务进游客池；登录用户仅见自己的任务；管理员可见全部，并可管理用户与建模机。</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="lp-foot">
+        <div class="lp-wrap">
+            <div class="lp-foot-inner">
+                <span>Windchill 拉模 · 在线建模平台</span>
+                <a href="/docs">文档</a>
+            </div>
+            <p class="lp-foot-privacy">
+                上传的 Java 源码与任务元数据可能被收集用于改进平台，不会出售给第三方；请勿上传敏感或专有源码。
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        if (/^#\//.test(location.hash)) {
+            location.replace('/app/' + location.hash);
+        }
+
+        fetch('/api/v1/system/contact')
+            .then((r) => (r.ok ? r.json() : null))
+            .then((contact) => {
+                const url = contact && contact.gitee_url;
+                // 仅 http/https：杜绝 javascript: 等伪协议 XSS
+                const node = url && /^https?:\/\//i.test(url) && document.getElementById('nav-gitee');
+                if (!node) return;
+                node.href = url;
+                node.hidden = false;
+            })
+            .catch(() => {});
+    </script>
+</body>
+
+</html>
