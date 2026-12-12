@@ -10,7 +10,7 @@ import {
 } from "./router.js";
 import { Pulse } from "./ws.js";
 import { toast, showContactDialog } from "./ui.js";
-import { initPrefs, t } from "./prefs.js";
+import { initPrefs, t, getLocale, setLocale } from "./prefs.js";
 import { renderWorkbench } from "./pages/workbench.js";
 import { renderJobs } from "./pages/jobs.js";
 import { renderJobDetail } from "./pages/jobDetail.js";
@@ -65,6 +65,13 @@ async function boot() {
   const authLogin = document.getElementById("auth-login");
   const authLogout = document.getElementById("auth-logout");
 
+  function applyLangSwitch() {
+    const locale = getLocale();
+    document.querySelectorAll("#lang-switch .lang-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.locale === locale);
+    });
+  }
+
   function applyNavI18n() {
     document.querySelectorAll("[data-i18n]").forEach((node) => {
       const key = node.getAttribute("data-i18n");
@@ -80,6 +87,7 @@ async function boot() {
     });
     authLogin.textContent = t("login");
     authLogout.textContent = t("logout");
+    applyLangSwitch();
   }
 
   function applyAuthChrome() {
@@ -199,6 +207,14 @@ async function boot() {
     }
   }
 
+  document.getElementById("lang-switch")?.addEventListener("click", (event) => {
+    const btn = event.target.closest(".lang-btn");
+    if (!btn) return;
+    const next = btn.dataset.locale === "en" ? "en" : "zh";
+    if (next === getLocale()) return;
+    setLocale(next);
+    location.reload();
+  });
   document.getElementById("refresh-btn").addEventListener("click", () => {
     location.reload();
   });

@@ -355,6 +355,43 @@ h4 {
     gap: 10px;
 }
 
+.lang-switch {
+    display: inline-flex;
+    align-items: stretch;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background: color-mix(in srgb, var(--border) 28%, var(--surface));
+}
+
+.lang-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--text-faint);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    padding: 5px 9px;
+    cursor: pointer;
+    line-height: 1.2;
+}
+
+.lang-btn + .lang-btn {
+    border-left: 1px solid var(--border);
+}
+
+.lang-btn:hover {
+    color: var(--text);
+    background: color-mix(in srgb, var(--border) 40%, transparent);
+}
+
+.lang-btn.active {
+    color: var(--text);
+    background: var(--surface);
+}
+
 .select-wrap {
     display: flex;
     align-items: center;
