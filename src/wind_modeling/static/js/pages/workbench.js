@@ -2,6 +2,7 @@
 
 import api from '../api.js';
 import { store } from '../router.js';
+import { t, getLocale } from '../prefs.js';
 import {
     el, clear, toast, formatBytes, statusBadge, versionBadge, relativeTime, confirmDialog,
 } from '../ui.js';
@@ -34,19 +35,33 @@ function primaryVersion(worker) {
     return '';
 }
 
+function workerKindLabel(worker) {
+    if (worker.kind === 'agent') return 'Agent';
+    if (worker.kind === 'local') return t('kind_local');
+    return 'Hub';
+}
+
 function workerOptionLabel(worker) {
     const ver = primaryVersion(worker);
-    const kind = worker.kind === 'agent' ? 'Agent' : (worker.kind === 'local' ? '本机' : 'Hub');
+    const kind = workerKindLabel(worker);
     const name = worker.label || worker.id;
-    return ver ? `${name} · WC ${ver}（${kind}）` : `${name}（${kind}）`;
+    return ver
+        ? t('wb_option_kind', { name, ver, kind })
+        : t('wb_option_kind_nover', { name, kind });
 }
 
 function workerStatusMeta(worker) {
     const status = worker?.status || 'offline';
-    if (status === 'online') return { key: 'online', mark: '●', label: '在线', tone: 'success' };
-    if (status === 'busy') return { key: 'busy', mark: '●', label: '忙碌', tone: 'primary' };
-    if (status === 'disabled') return { key: 'disabled', mark: '○', label: '停用', tone: 'muted' };
-    return { key: 'offline', mark: '○', label: '离线', tone: 'muted' };
+    if (status === 'online') {
+        return { key: 'online', mark: '●', label: t('worker_online'), tone: 'success' };
+    }
+    if (status === 'busy') {
+        return { key: 'busy', mark: '●', label: t('worker_busy'), tone: 'primary' };
+    }
+    if (status === 'disabled') {
+        return { key: 'disabled', mark: '○', label: t('worker_disabled'), tone: 'muted' };
+    }
+    return { key: 'offline', mark: '○', label: t('worker_offline'), tone: 'muted' };
 }
 
 function workerSelectLabel(worker) {
@@ -89,10 +104,10 @@ export function renderWorkbench(container) {
     let offlineHint = '';
 
     // ── 状态卡片 ────────────────────────────────────────────────
-    const statQueue = statCard('队列', '▤', '0');
-    const statRunning = statCard('执行中', '▶', '0');
-    const statDone = statCard('近 24h 完成', '✓', '0');
-    const statWorkers = statCard('在线建模机', '▣', '0');
+    const statQueue = statCard(t('wb_stat_queue'), '▤', '0');
+    const statRunning = statCard(t('wb_stat_running'), '▶', '0');
+    const statDone = statCard(t('wb_stat_done'), '✓', '0');
+    const statWorkers = statCard(t('wb_stat_workers'), '▣', '0');
 
     // ── 上传区 ─────────────────────────────────────────────────
     const fileList = el('div', { class: 'file-list' });
@@ -123,15 +138,15 @@ export function renderWorkbench(container) {
             if (entries.length && entries.some((entry) => entry.isDirectory)) {
                 collectEntries(entries)
                     .then((collected) => addFiles(collected))
-                    .catch(() => toast('目录读取失败，请改用文件选择', 'error'));
+                    .catch(() => toast(t('wb_dir_read_failed'), 'error'));
                 return;
             }
             addFiles(Array.from(event.dataTransfer?.files || []));
         },
     }, [
         el('span', { class: 'glyph', text: '⇪' }),
-        el('div', { text: '拖放 .java 文件到这里，或点击选择' }),
-        el('div', { class: 'faint', text: '支持多选；目录拖拽会保留相对路径' }),
+        el('div', { text: t('wb_drop_title') }),
+        el('div', { class: 'faint', text: t('wb_drop_hint') }),
         input,
     ]);
 
@@ -147,13 +162,13 @@ export function renderWorkbench(container) {
         },
     });
     const machineStatus = el('span', { id: 'workbench-machine-status', class: 'machine-status' });
-    const labelInput = el('input', { type: 'text', placeholder: '例如：CAIC 建模 0116' });
-    const authorInput = el('input', { type: 'text', placeholder: '选填，便于追溯' });
+    const labelInput = el('input', { type: 'text', placeholder: t('wb_label_ph') });
+    const authorInput = el('input', { type: 'text', placeholder: t('wb_author_ph') });
     const versionNote = el('div', { class: 'hint' });
 
     const progressBar = el('i');
     const progressRow = el('div', { class: 'progress-row', hidden: true }, [
-        el('span', { class: 'muted', text: '上传中' }),
+        el('span', { class: 'muted', text: t('wb_uploading') }),
         el('div', { class: 'bar' }, progressBar),
         el('span', { class: 'mono', id: 'upload-percent' }),
     ]);
@@ -162,23 +177,23 @@ export function renderWorkbench(container) {
         class: 'btn btn-primary btn-block',
         disabled: true,
         onclick: () => submit(),
-    }, ['提交建模']);
+    }, [t('wb_submit')]);
 
     const uploadCard = el('div', { class: 'card' }, [
         el('div', { class: 'card-head' }, [
-            el('h2', { text: '① 上传模型源码' }),
+            el('h2', { text: t('wb_upload_title') }),
             el('span', { class: 'spacer' }),
-            el('span', { class: 'sub', text: '仅 .java' }),
+            el('span', { class: 'sub', text: t('wb_java_only') }),
         ]),
         el('div', { class: 'card-body' }, [
             dropzone,
             fileList,
             el('div', { class: 'field' }, [
-                el('label', { text: '建模机' }),
+                el('label', { text: t('wb_machine') }),
                 el('div', { class: 'machine-select-row' }, [machineSelect, machineStatus]),
             ]),
-            el('div', { class: 'field' }, [el('label', { text: '任务备注' }), labelInput]),
-            el('div', { class: 'field' }, [el('label', { text: '提交人' }), authorInput]),
+            el('div', { class: 'field' }, [el('label', { text: t('wb_job_label') }), labelInput]),
+            el('div', { class: 'field' }, [el('label', { text: t('wb_submitter') }), authorInput]),
             versionNote,
             progressRow,
             submitBtn,
@@ -189,15 +204,15 @@ export function renderWorkbench(container) {
     const queueBody = el('div', { class: 'card-body' });
     const queueCard = el('div', { class: 'card' }, [
         el('div', { class: 'card-head' }, [
-            el('h2', { text: '② 队列与执行情况' }),
+            el('h2', { text: t('wb_queue_title') }),
             el('span', { class: 'spacer' }),
-            el('span', { class: 'sub', id: 'queue-hint', text: '每 3 秒刷新' }),
+            el('span', { class: 'sub', id: 'queue-hint', text: t('wb_refresh_3s') }),
         ]),
         queueBody,
     ]);
 
     const versionsCard = el('div', { class: 'card' }, [
-        el('div', { class: 'card-head' }, [el('h3', { text: '在线建模机' })]),
+        el('div', { class: 'card-head' }, [el('h3', { text: t('wb_online_workers') })]),
         el('div', { class: 'card-body', id: 'versions-body' }),
     ]);
 
@@ -240,7 +255,7 @@ export function renderWorkbench(container) {
             const isJava = file.name.toLowerCase().endsWith('.java');
             if (!isJava) {
                 // 目录内的非 Java 文件静默跳过（避免刷屏）；直接拖入的给出提示
-                if (!file.relPath) toast(`已跳过非 Java 文件：${file.name}`, 'warning');
+                if (!file.relPath) toast(t('wb_skip_non_java', { name: file.name }), 'warning');
                 return;
             }
             const duplicate = files.some(
@@ -260,22 +275,26 @@ export function renderWorkbench(container) {
     function renderFiles() {
         clear(fileList);
         if (!files.length) {
-            fileList.append(el('div', { class: 'faint', style: 'text-align:center;padding:8px', text: '尚未选择文件' }));
+            fileList.append(el('div', {
+                class: 'faint',
+                style: 'text-align:center;padding:8px',
+                text: t('wb_no_files'),
+            }));
         } else {
             files.forEach((file) => {
                 const key = fileKey(file);
                 fileList.append(el('div', { class: 'file-item' }, [
                     el('span', { class: 'name', text: key, title: key }),
                     el('span', { class: 'size', text: formatBytes(file.size) }),
-                    el('button', { text: '✕', title: '移除', onclick: () => removeFile(key) }),
+                    el('button', { text: '✕', title: t('wb_remove'), onclick: () => removeFile(key) }),
                 ]));
             });
         }
         updateSubmitEnabled();
         const total = files.reduce((sum, file) => sum + file.size, 0);
         submitBtn.textContent = files.length
-            ? `提交建模（${files.length} 个文件 · ${formatBytes(total)}）`
-            : '提交建模';
+            ? t('wb_submit_with', { count: files.length, size: formatBytes(total) })
+            : t('wb_submit');
     }
 
     function updateSubmitEnabled() {
@@ -285,7 +304,7 @@ export function renderWorkbench(container) {
     async function submit() {
         if (submitting) return;
         if (!store.workerId) {
-            toast('请先选择建模机', 'error');
+            toast(t('wb_pick_machine'), 'error');
             return;
         }
         submitting = true;
@@ -308,14 +327,14 @@ export function renderWorkbench(container) {
                     if (label) label.textContent = `${percent}%`;
                 },
             );
-            toast(`任务已提交：${job.id.slice(-8)}（排队中）`, 'success');
+            toast(t('wb_submitted', { id: job.id.slice(-8) }), 'success');
             files.splice(0, files.length);
             labelInput.value = '';
             renderFiles();
             await refreshStats();
             location.hash = `#/jobs/${job.id}`;
         } catch (error) {
-            toast(error.message || '提交失败', 'error', 6000);
+            toast(error.message || t('api_submit_failed'), 'error', 6000);
         } finally {
             submitting = false;
             progressRow.hidden = true;
@@ -338,7 +357,7 @@ export function renderWorkbench(container) {
             renderQueue();
             renderVersions();
         } catch (error) {
-            statQueue.set('—');
+            statQueue.set(t('none_dash'));
         }
     }
 
@@ -360,11 +379,11 @@ export function renderWorkbench(container) {
             const percent = total ? Math.round(((queued + running) / total) * 100) : 0;
             return el('div', { style: 'margin-bottom:10px' }, [
                 el('div', { class: 'progress-row' }, [
-                    versionBadge(version === 'null' ? null : version, version === 'null' ? '自动' : version),
-                    el('span', { class: 'faint', text: `排队 ${queued}` }),
-                    el('span', { class: 'faint', text: `执行 ${running}` }),
+                    versionBadge(version === 'null' ? null : version, version === 'null' ? t('auto') : version),
+                    el('span', { class: 'faint', text: t('wb_queued_n', { n: queued }) }),
+                    el('span', { class: 'faint', text: t('wb_running_n', { n: running }) }),
                     el('span', { class: 'spacer' }),
-                    el('span', { class: 'mono', text: `共 ${total}` }),
+                    el('span', { class: 'mono', text: t('wb_total_n', { n: total }) }),
                 ]),
                 el('div', { class: 'bar' }, el('i', { style: `width:${percent}%` })),
             ]);
@@ -373,19 +392,19 @@ export function renderWorkbench(container) {
         // 用 el 包一层：原生 append 遇到数组会变成 "[object HTMLDivElement],..."
         queueBody.append(el('div', {}, [
             el('div', { class: 'kv', style: 'margin-bottom:14px' }, [
-                kv('调度 tick', (stats.scheduler?.ticks ?? 0) + ' 次'),
-                kv('已派发', stats.scheduler?.dispatched_total ?? 0),
-                kv('调度器', stats.scheduler?.last_tick_at
+                kv(t('wb_sched_tick'), t('wb_tick_times', { n: stats.scheduler?.ticks ?? 0 })),
+                kv(t('wb_dispatched'), stats.scheduler?.dispatched_total ?? 0),
+                kv(t('wb_scheduler'), stats.scheduler?.last_tick_at
                     ? relativeTime(stats.scheduler.last_tick_at)
-                    : '—'),
-                kv('在线节点', `${store.workers.filter((w) => w.enabled && w.status !== 'offline').length}`),
+                    : t('none_dash')),
+                kv(t('wb_online_nodes'), `${store.workers.filter((w) => w.enabled && w.status !== 'offline').length}`),
             ]),
             ...(versionRows.length
                 ? versionRows
-                : [el('div', { class: 'faint', text: '暂无任务记录' })]),
+                : [el('div', { class: 'faint', text: t('wb_no_job_records') })]),
             jobs.length
                 ? el('div', { style: 'margin-top:10px' }, [
-                    el('div', { class: 'faint', text: '正在执行' }),
+                    el('div', { class: 'faint', text: t('wb_running_now') }),
                     ...jobs.map((item) => el('div', { class: 'row', style: 'padding:4px 0' }, [
                         el('span', { class: 'mono', text: item.id.slice(-8) }),
                         el('span', { class: 'spacer' }),
@@ -393,7 +412,7 @@ export function renderWorkbench(container) {
                         el('a', {
                             class: 'btn btn-sm btn-ghost',
                             href: `#/jobs/${item.id}`,
-                            text: '查看',
+                            text: t('view'),
                         }),
                     ])),
                 ])
@@ -417,14 +436,14 @@ export function renderWorkbench(container) {
         if (!list.length) {
             body.append(el('div', {
             class: 'faint',
-            text: '暂无在线建模机。请检查 modeling.servers.yaml，或到「建模机」页查看离线原因',
+            text: t('wb_no_online_workers'),
         }));
             return;
         }
         list.forEach((item) => {
             body.append(el('div', { class: 'row', style: 'padding:6px 0' }, [
                 versionBadge(item.version),
-                el('span', { class: 'faint', text: `${item.workers} 台` }),
+                el('span', { class: 'faint', text: t('wb_workers_n', { n: item.workers }) }),
                 el('span', { class: 'spacer' }),
                 el('span', { class: 'faint', text: (item.labels || []).join('、') }),
             ]));
@@ -449,11 +468,11 @@ export function renderWorkbench(container) {
         const list = selectableWorkers().slice().sort((a, b) => {
             const byStatus = rankWorkerForSelect(a) - rankWorkerForSelect(b);
             if (byStatus !== 0) return byStatus;
-            return workerOptionLabel(a).localeCompare(workerOptionLabel(b), 'zh');
+            return workerOptionLabel(a).localeCompare(workerOptionLabel(b), getLocale());
         });
         const previous = machineSelect.value || store.workerId || loadMachinePref();
         clear(machineSelect);
-        machineSelect.append(el('option', { value: '', text: '请选择建模机' }));
+        machineSelect.append(el('option', { value: '', text: t('wb_select_machine') }));
         list.forEach((worker) => {
             const meta = workerStatusMeta(worker);
             const option = el('option', {
@@ -473,13 +492,13 @@ export function renderWorkbench(container) {
             applyWorkerSelection(previous);
             const w = list.find((item) => item.id === previous);
             offlineHint = w && w.status === 'offline'
-                ? `建模机「${w.label || previous.slice(-8)}」当前离线：提交后将排队等待该机，不会改派其它节点。`
+                ? t('wb_offline_wait', { name: w.label || previous.slice(-8) })
                 : '';
         } else if (previous && !stillThere) {
             machineSelect.value = '';
             applyWorkerSelection('');
             const was = (store.workers || []).find((item) => item.id === previous);
-            offlineHint = `上次的建模机「${was?.label || previous.slice(-8)}」已不可用，请重新选择。`;
+            offlineHint = t('wb_prev_unavailable', { name: was?.label || previous.slice(-8) });
         } else {
             machineSelect.value = '';
             applyWorkerSelection('');
@@ -500,20 +519,21 @@ export function renderWorkbench(container) {
         }
         const worker = (store.workers || []).find((item) => item.id === store.workerId);
         if (store.workerId && worker) {
-            const ver = (worker.capabilities?.wc_versions || []).filter((v) => v && v !== '*').join(',') || '不限';
+            const ver = (worker.capabilities?.wc_versions || []).filter((v) => v && v !== '*').join(',')
+                || t('unlimited');
             const statusHint = worker.status === 'offline'
-                ? '该机离线时任务会排队等待其上线，'
-                : '该机忙碌时任务会等待，';
+                ? t('wb_offline_queue_hint')
+                : t('wb_busy_wait_hint');
             versionNote.textContent =
-                `本次提交将派发给「${worker.label || worker.id}」（WC ${ver}）。`
+                t('wb_dispatch_to', { name: worker.label || worker.id, ver })
                 + statusHint
-                + '不会改派给其它建模机。';
+                + t('wb_no_reassign');
             versionNote.className = 'hint';
         } else if (selectableWorkers().length) {
-            versionNote.textContent = '请选择建模机后再提交；任务只会在选定节点上执行。';
+            versionNote.textContent = t('wb_select_then_submit');
             versionNote.className = 'hint';
         } else {
-            versionNote.textContent = '当前没有可用建模机，请先在「建模机」页接入或启用节点。';
+            versionNote.textContent = t('wb_no_available');
             versionNote.className = 'hint';
         }
     }

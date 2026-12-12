@@ -6,20 +6,23 @@ import {
     el, clear, toast, statusBadge, versionBadge, formatDuration, relativeTime, formatTime,
     confirmDialog, stepBar, emptyState, formatBytes,
 } from '../ui.js';
+import { t } from '../prefs.js';
 
-const FILTERS = [
-    { key: '', label: '全部' },
-    { key: 'queued,dispatching,running,canceling', label: '进行中' },
-    { key: 'succeeded', label: '已完成' },
-    { key: 'failed,lost', label: '失败' },
-    { key: 'draft', label: '草稿' },
-];
+function filters() {
+    return [
+        { key: '', label: t('jobs_all') },
+        { key: 'queued,dispatching,running,canceling', label: t('jobs_active') },
+        { key: 'succeeded', label: t('jobs_done') },
+        { key: 'failed,lost', label: t('jobs_failed') },
+        { key: 'draft', label: t('jobs_draft') },
+    ];
+}
 
 export function renderJobs(container) {
     const state = { status: '', version: '', keyword: '', limit: 50, offset: 0, data: null };
 
     const chips = el('div', { class: 'filters' });
-    FILTERS.forEach((filter) => {
+    filters().forEach((filter) => {
         const chip = el('button', {
             class: `chip ${filter.key === state.status ? 'active' : ''}`,
             text: filter.label,
@@ -41,7 +44,7 @@ export function renderJobs(container) {
             load();
         },
     }, [
-        el('option', { value: '', text: '全部版本' }),
+        el('option', { value: '', text: t('jobs_all_versions') }),
         ...store.versions.map((item) =>
             el('option', { value: item.version, text: `WC ${item.version}` }),
         ),
@@ -49,7 +52,7 @@ export function renderJobs(container) {
 
     const search = el('input', {
         type: 'search',
-        placeholder: '搜索任务 ID / 备注 / 提交人',
+        placeholder: t('jobs_search_ph'),
         oninput: (event) => {
             state.keyword = event.target.value.trim();
             state.offset = 0;
@@ -61,7 +64,7 @@ export function renderJobs(container) {
     const tableWrap = el('div', { class: 'table-wrap', id: 'jobs-table' });
     const tableHost = el('div', { class: 'card' }, [
         el('div', { class: 'card-head' }, [
-            el('h2', { text: '任务' }),
+            el('h2', { text: t('jobs_title') }),
             el('span', { class: 'spacer' }),
             counter,
         ]),
@@ -74,7 +77,7 @@ export function renderJobs(container) {
             el('span', { class: 'spacer' }),
             versionSelect,
             search,
-            el('button', { class: 'btn btn-ghost btn-sm', text: '刷新', onclick: () => load() }),
+            el('button', { class: 'btn btn-ghost btn-sm', text: t('refresh'), onclick: () => load() }),
         ]),
         tableHost,
     );
@@ -111,16 +114,18 @@ export function renderJobs(container) {
         clear(host);
 
         const items = state.data?.items || [];
-        counter.textContent = `共 ${state.data?.total ?? 0} 条`;
+        counter.textContent = t('jobs_total', { n: state.data?.total ?? 0 });
         if (!items.length) {
-            host.append(emptyState('没有符合条件的任务'));
+            host.append(emptyState(t('jobs_empty')));
             return;
         }
 
+        const headers = [
+            t('col_job'), t('col_status'), t('col_version'), t('col_progress'), t('col_worker'),
+            t('col_creator'), t('col_files'), t('col_duration'), t('col_created'), t('col_actions'),
+        ];
         const table = el('table', {}, [
-            el('thead', {}, [el('tr', {}, [
-                '任务', '状态', '版本', '进度', '建模机', '创建人', '文件', '耗时', '创建时间', '操作',
-            ].map((title) => el('th', { text: title })))]),
+            el('thead', {}, [el('tr', {}, headers.map((title) => el('th', { text: title })))]),
             el('tbody', {}, items.map((job) => renderRow(job))),
         ]);
         host.append(table);
@@ -128,7 +133,7 @@ export function renderJobs(container) {
         host.append(el('div', { class: 'row', style: 'padding:12px 14px' }, [
             el('button', {
                 class: 'btn btn-sm btn-ghost',
-                text: '上一页',
+                text: t('prev_page'),
                 disabled: state.offset === 0,
                 onclick: () => {
                     state.offset = Math.max(0, state.offset - state.limit);
@@ -139,7 +144,7 @@ export function renderJobs(container) {
             el('span', { class: 'spacer' }),
             el('button', {
                 class: 'btn btn-sm btn-ghost',
-                text: '下一页',
+                text: t('next_page'),
                 disabled: state.offset + state.limit >= (state.data?.total ?? 0),
                 onclick: () => {
                     state.offset += state.limit;
@@ -154,18 +159,18 @@ export function renderJobs(container) {
         if (['queued', 'draft'].includes(job.status)) {
             actions.push(el('button', {
                 class: 'btn btn-sm btn-ghost',
-                text: '取消',
+                text: t('cancel_job'),
                 onclick: async () => {
                     const ok = await confirmDialog({
-                        title: '取消任务？',
-                        message: `任务 ${job.id.slice(-8)} 将被取消。`,
+                        title: t('cancel_job_title'),
+                        message: t('cancel_job_msg', { id: job.id.slice(-8) }),
                         danger: true,
-                        confirmText: '取消任务',
+                        confirmText: t('cancel_job_confirm'),
                     });
                     if (!ok) return;
                     try {
                         await api.cancelJob(job.id);
-                        toast('已取消', 'success');
+                        toast(t('canceled_ok'), 'success');
                         load();
                     } catch (error) {
                         toast(error.message, 'error');
@@ -176,21 +181,21 @@ export function renderJobs(container) {
         const canRetry = ['failed', 'lost', 'succeeded', 'canceled'].includes(job.status);
         actions.push(el('button', {
             class: 'btn btn-sm btn-soft',
-            text: '重新执行',
+            text: t('retry'),
             disabled: canRetry ? null : true,
-            title: canRetry ? '' : '任务结束后才能重新执行',
+            title: canRetry ? '' : t('retry_disabled_title'),
             onclick: async () => {
                 if (!canRetry) return;
                 try {
                     await api.retryJob(job.id);
-                    toast('已重新入队', 'success');
+                    toast(t('retried'), 'success');
                     load();
                 } catch (error) {
                     toast(error.message, 'error');
                 }
             },
         }));
-        actions.push(el('a', { class: 'btn btn-sm btn-primary', href: `#/jobs/${job.id}`, text: '详情' }));
+        actions.push(el('a', { class: 'btn btn-sm btn-primary', href: `#/jobs/${job.id}`, text: t('detail') }));
 
         return el('tr', {}, [
             el('td', {
@@ -200,12 +205,12 @@ export function renderJobs(container) {
             }),
             el('td', {}, [
                 statusBadge(job.status),
-                job.cancel_requested ? el('div', { class: 'faint', text: '取消请求中' }) : null,
+                job.cancel_requested ? el('div', { class: 'faint', text: t('cancel_pending') }) : null,
             ]),
             el('td', {}, [versionBadge(job.requested_version, job.version_label)]),
             el('td', {}, [stepBar(job.step, job.status)]),
-            el('td', { text: job.worker_label || '—' }),
-            el('td', { text: job.submitted_by || '—' }),
+            el('td', { text: job.worker_label || t('none_dash') }),
+            el('td', { text: job.submitted_by || t('none_dash') }),
             el('td', { class: 'num', text: `${job.file_count} / ${formatBytes(job.input_bytes)}` }),
             el('td', { class: 'num', text: formatDuration(job.duration_seconds ?? 0) }),
             el('td', { title: formatTime(job.created_at), text: relativeTime(job.created_at) }),

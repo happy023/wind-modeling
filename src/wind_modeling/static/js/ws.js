@@ -7,6 +7,8 @@
  * 3. 对上层暴露事件回调，页面只管渲染。
  */
 
+import { t } from './prefs.js';
+
 export class JobSocket {
     constructor(jobId, handlers = {}) {
         this.jobId = jobId;
@@ -46,7 +48,7 @@ export class JobSocket {
             }
             if (message.type === 'ping') return;
             if (message.type === 'error') {
-                this.handlers.onError?.(message.detail || '连接异常');
+                this.handlers.onError?.(message.detail || t('ws_conn_error'));
                 return;
             }
             if (message.type === 'job' || message.type === 'hello' || message.type === 'cancel_requested') {
@@ -63,7 +65,7 @@ export class JobSocket {
             if (event && (event.code === 4004 || event.code === 4000)) {
                 this.closed = true;
                 this.handlers.onError?.(
-                    event.code === 4004 ? '任务不存在或无权查看' : '连接参数被拒绝'
+                    event.code === 4004 ? t('ws_job_forbidden') : t('ws_param_rejected')
                 );
                 return;
             }
@@ -74,7 +76,7 @@ export class JobSocket {
         });
 
         this.socket.addEventListener('error', () => {
-            this.handlers.onError?.('WebSocket 错误');
+            this.handlers.onError?.(t('ws_error'));
         });
     }
 

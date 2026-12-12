@@ -39,20 +39,20 @@ export function renderSettings(container) {
         ]);
     }
 
-    const contactEmail = el('input', { type: 'email', placeholder: '对外联系邮箱' });
+    const contactEmail = el('input', { type: 'email', placeholder: t('contact_email_ph') });
     const giteeUrl = el('input', { type: 'url', placeholder: 'https://gitee.com/…' });
     let siteCard = null;
     if (isAdmin()) {
         siteCard = el('div', { class: 'card settings-site' }, [
-            el('div', { class: 'card-head' }, [el('h2', { text: '站点联系' })]),
+            el('div', { class: 'card-head' }, [el('h2', { text: t('site_contact') })]),
             el('div', { class: 'card-body settings-prefs-row' }, [
-                field('联系邮箱（对外）', contactEmail),
-                field('Gitee 仓库', giteeUrl),
+                field(t('contact_email_public'), contactEmail),
+                field(t('gitee_repo'), giteeUrl),
             ]),
             el('div', { class: 'card-body', style: 'padding-top:0' }, [
                 el('p', {
                     class: 'faint',
-                    text: '与上方个人邮箱无关；用于「联系管理员」与首页 Gitee 按钮。空 = 隐藏该项。',
+                    text: t('site_contact_hint'),
                 }),
                 el('button', {
                     class: 'btn btn-primary btn-sm',

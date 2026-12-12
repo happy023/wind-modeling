@@ -20,17 +20,21 @@ import { renderLogin, renderRegister, renderAccount } from "./pages/login.js";
 import { renderSettings } from "./pages/settings.js";
 import { renderUsers } from "./pages/users.js";
 
-const PAGE_META = {
-  workbench: { title: "工作台", desc: "选择建模机，上传模型源码即可拉模" },
-  jobs: { title: "任务", desc: "可见范围内的建模任务" },
-  workers: { title: "建模机", desc: "Hub 直连与自建 Agent 节点" },
-  monitor: { title: "监控", desc: "队列水位、版本分布与节点负载" },
-  users: { title: "用户", desc: "管理员：禁用登录、改角色、重置密码" },
-  settings: { title: "设置", desc: "个人资料、密码与界面偏好" },
-  account: { title: "邀请", desc: "生成邀请链接，邀请他人注册" },
-  login: { title: "登录", desc: "登录后任务仅自己可见，排队优先" },
-  register: { title: "注册", desc: "使用邀请码创建账号" },
-};
+function pageMeta(key) {
+  const map = {
+    workbench: { title: "page_workbench_title", desc: "page_workbench_desc" },
+    jobs: { title: "page_jobs_title", desc: "page_jobs_desc" },
+    workers: { title: "page_workers_title", desc: "page_workers_desc" },
+    monitor: { title: "page_monitor_title", desc: "page_monitor_desc" },
+    users: { title: "page_users_title", desc: "page_users_desc" },
+    settings: { title: "page_settings_title", desc: "page_settings_desc" },
+    account: { title: "page_account_title", desc: "page_account_desc" },
+    login: { title: "page_login_title", desc: "page_login_desc" },
+    register: { title: "page_register_title", desc: "page_register_desc" },
+  };
+  const keys = map[key] || map.workbench;
+  return { title: t(keys.title), desc: t(keys.desc) };
+}
 
 registerRoute("workbench", renderWorkbench);
 registerRoute("jobs", renderJobs);
@@ -66,6 +70,14 @@ async function boot() {
       const key = node.getAttribute("data-i18n");
       if (key) node.textContent = t(key);
     });
+    document.querySelectorAll("[data-i18n-title]").forEach((node) => {
+      const key = node.getAttribute("data-i18n-title");
+      if (key) node.title = t(key);
+    });
+    document.querySelectorAll("[data-i18n-aria]").forEach((node) => {
+      const key = node.getAttribute("data-i18n-aria");
+      if (key) node.setAttribute("aria-label", t(key));
+    });
     authLogin.textContent = t("login");
     authLogout.textContent = t("logout");
   }
@@ -87,8 +99,6 @@ async function boot() {
       authLabel.onclick = () => {
         location.hash = "#/settings";
       };
-      authLogin.hidden = true;
-      authLogout.hidden = false;
     } else {
       authLabel.textContent = t("guest");
       authLabel.style.cursor = "";
@@ -110,18 +120,14 @@ async function boot() {
       location.hash = "#/login";
       return;
     }
-    const meta = PAGE_META[key] || PAGE_META.workbench;
-    const isDetail = name === "job-detail";
-    pageTitle.textContent = isDetail
-      ? "任务详情"
-      : key === "settings"
-        ? t("settings")
-        : key === "users"
-          ? t("users")
-          : meta.title;
-    pageDesc.textContent = isDetail
-      ? "实时日志、排队位置与结果下载"
-      : meta.desc;
+    if (name === "job-detail") {
+      pageTitle.textContent = t("page_job_detail_title");
+      pageDesc.textContent = t("page_job_detail_desc");
+    } else {
+      const meta = pageMeta(key);
+      pageTitle.textContent = meta.title;
+      pageDesc.textContent = meta.desc;
+    }
     navItems.forEach((item) =>
       item.classList.toggle("active", item.dataset.route === key),
     );
@@ -160,11 +166,13 @@ async function boot() {
 
       if (info) {
         versionMeta.textContent = `v${info.version} · ${info.database.startsWith("sqlite") ? "SQLite" : info.database.split("+")[0]}`;
-        document.getElementById("footer-left").textContent =
-          `Windchill 拉模在线建模平台 v${info.version} · 数据目录 ${info.data_dir}`;
+        document.getElementById("footer-left").textContent = t("footer_left", {
+          version: info.version,
+          data_dir: info.data_dir,
+        });
       }
     } catch (error) {
-      console.warn("加载建模机列表失败", error);
+      console.warn("loadMachines failed", error);
     }
   }
 
@@ -172,8 +180,8 @@ async function boot() {
     connStatus.classList.toggle("online", online);
     connStatus.classList.toggle("offline", !online);
     connStatus.querySelector(".text").textContent = online
-      ? "平台已连接"
-      : "连接中断，重试中…";
+      ? t("conn_online")
+      : t("conn_offline");
   }
   document.addEventListener("wm-socket", (event) =>
     setConn(event.detail.online),
@@ -202,7 +210,7 @@ async function boot() {
         gitee: contact.gitee_url || "",
       });
     } catch (error) {
-      toast(error.message || "无法加载联系信息", "error");
+      toast(error.message || t("contact_load_failed"), "error");
     }
   });
   authLogout.addEventListener("click", async () => {
@@ -213,11 +221,13 @@ async function boot() {
     }
     await loadAuth();
     location.hash = "#/workbench";
-    toast("已退出", "info");
+    toast(t("logged_out"), "info");
   });
   document.addEventListener("wm-auth", async () => {
     await loadAuth();
   });
+
+  applyNavI18n();
 
   // 先确认身份，再挂路由——否则刷新 #/account / #/monitor 会被当成游客踢走
   await loadAuth();

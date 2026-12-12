@@ -32,7 +32,7 @@ export function renderUsers(container) {
     function renderTable(rows) {
         clear(tableHost);
         if (!rows.length) {
-            tableHost.append(emptyState('暂无用户'));
+            tableHost.append(emptyState(t('no_users')));
             return;
         }
         const thead = el('tr', {}, [
@@ -41,9 +41,9 @@ export function renderUsers(container) {
             el('th', { text: t('email') }),
             el('th', { text: t('role') }),
             el('th', { text: t('status') }),
-            el('th', { text: '邀请人' }),
-            el('th', { text: '邀请码' }),
-            el('th', { text: '邀请用户' }),
+            el('th', { text: t('inviter') }),
+            el('th', { text: t('invite_code') }),
+            el('th', { text: t('invited_users') }),
             el('th', { text: t('created_at') }),
             el('th', { text: t('actions') }),
         ]);
@@ -52,21 +52,21 @@ export function renderUsers(container) {
             const invited = Array.isArray(row.invited_users) ? row.invited_users : [];
             const invitedLabel = invited.length
                 ? invited.join(', ') + (row.invites_issued > invited.length ? '…' : '')
-                : (row.invites_issued ? `已发 ${row.invites_issued} 码` : '—');
+                : (row.invites_issued ? t('invites_issued', { n: row.invites_issued }) : t('none_dash'));
             tbody.append(el('tr', {}, [
                 el('td', { class: 'mono', text: row.username }),
-                el('td', { text: row.display_name || '—' }),
-                el('td', { text: row.email || '—' }),
+                el('td', { text: row.display_name || t('none_dash') }),
+                el('td', { text: row.email || t('none_dash') }),
                 el('td', { text: row.role }),
                 el('td', {
                     text: row.disabled ? t('disabled') : t('enabled'),
                     class: row.disabled ? 'badge badge-danger' : 'badge badge-success',
                 }),
-                el('td', { text: row.invited_by || '—' }),
-                el('td', { class: 'mono', text: row.invite_code || '—' }),
+                el('td', { text: row.invited_by || t('none_dash') }),
+                el('td', { class: 'mono', text: row.invite_code || t('none_dash') }),
                 el('td', {
                     class: 'faint',
-                    title: invited.length ? `已发邀请码 ${row.invites_issued || 0}` : '',
+                    title: invited.length ? t('invites_issued_title', { n: row.invites_issued || 0 }) : '',
                     text: invitedLabel,
                 }),
                 el('td', { class: 'faint', text: (row.created_at || '').slice(0, 19).replace('T', ' ') }),

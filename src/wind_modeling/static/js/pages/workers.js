@@ -2,23 +2,53 @@
 
 import api from '../api.js';
 import { store, isAdmin } from '../router.js';
+import { t } from '../prefs.js';
 import {
     el, clear, toast, relativeTime, confirmDialog, formatTime, emptyState, showCodeDialog,
 } from '../ui.js';
 
-const STATUS_META = {
-    online: { label: '在线', tone: 'success' },
-    busy: { label: '忙碌', tone: 'primary' },
-    offline: { label: '离线', tone: 'muted' },
-    disabled: { label: '已停用', tone: 'muted' },
+const STATUS_TONE = {
+    online: 'success',
+    busy: 'primary',
+    offline: 'muted',
+    disabled: 'muted',
 };
 
-const CODE_STATE = {
-    active: { label: '可用', tone: 'success' },
-    used: { label: '已使用', tone: 'muted' },
-    expired: { label: '已过期', tone: 'muted' },
-    revoked: { label: '已吊销', tone: 'danger' },
+function workerStatusMeta(status) {
+    const key = status || 'offline';
+    const labelByKey = {
+        online: () => t('online'),
+        busy: () => t('busy'),
+        offline: () => t('offline'),
+        disabled: () => t('disabled_badge'),
+    };
+    const labelFn = labelByKey[key];
+    return {
+        label: labelFn ? labelFn() : key,
+        tone: STATUS_TONE[key] || 'muted',
+    };
+}
+
+const CODE_TONE = {
+    active: 'success',
+    used: 'muted',
+    expired: 'muted',
+    revoked: 'danger',
 };
+
+function codeStateMeta(state) {
+    const labelByState = {
+        active: () => t('code_active'),
+        used: () => t('code_used'),
+        expired: () => t('code_expired'),
+        revoked: () => t('code_revoked'),
+    };
+    const labelFn = labelByState[state];
+    return {
+        label: labelFn ? labelFn() : state,
+        tone: CODE_TONE[state] || 'muted',
+    };
+}
 
 /** 接入表单预置：选版本后填节点名 / WT_HOME 推荐值。 */
 const WC_PRESETS = [
@@ -49,7 +79,7 @@ export function renderWorkers(container) {
     const tableWrap = el('div', { id: 'workers-table' });
     const tableHost = el('div', { class: 'card' }, [
         el('div', { class: 'card-head' }, [
-            el('h2', { text: '建模机' }),
+            el('h2', { text: t('wk_title') }),
             el('span', { class: 'spacer' }),
             hint,
         ]),
@@ -60,19 +90,23 @@ export function renderWorkers(container) {
 
     const admin = isAdmin();
     const infoCard = el('div', { class: 'card' }, [
-        el('div', { class: 'card-head' }, [el('h3', { text: '接入建模机（Agent）' })]),
+        el('div', { class: 'card-head' }, [el('h3', { text: t('wk_connect_title') })]),
         el('div', { class: 'card-body' }, [
-            el('p', { class: 'muted', text: '建模机在内网 / NAT 里，或不愿把 SSH 密码交给平台时，用 Agent：主动连平台，凭据不出本机。Windows 下预置 zip；Linux/Mac 下源码自编译。' }),
+            el('p', { class: 'muted', text: t('wk_connect_desc') }),
             admin
                 ? el('div', { class: 'row row-wrap', style: 'margin-bottom:12px' }, [
-                    el('button', { class: 'btn btn-primary btn-sm', text: '生成注册码', onclick: () => createCodeDialog() }),
+                    el('button', {
+                        class: 'btn btn-primary btn-sm',
+                        text: t('wk_gen_code'),
+                        onclick: () => createCodeDialog(),
+                    }),
                     el('button', {
                         class: 'btn btn-ghost btn-sm',
-                        text: '接入 Agent',
+                        text: t('wk_connect_agent'),
                         onclick: () => showGuideDialog(),
                     }),
                 ])
-                : el('p', { class: 'faint', text: 'Agent 注册码仅管理员可生成；已有码可在本机用接入包连接。' }),
+                : el('p', { class: 'faint', text: t('wk_code_admin_only') }),
             el('div', { id: 'codes-body' }),
         ]),
     ]);
@@ -80,28 +114,28 @@ export function renderWorkers(container) {
     const cleanupCard = admin
         ? el('div', { class: 'card' }, [
             el('div', { class: 'card-head' }, [
-                el('h3', { text: '远程包清理' }),
+                el('h3', { text: t('wk_cleanup_title') }),
                 el('span', { class: 'spacer' }),
                 el('button', {
                     id: 'cleanup-save-btn',
                     class: 'btn btn-ghost btn-sm',
-                    text: '保存名单',
+                    text: t('wk_save_list'),
                     onclick: () => saveCleanupPrefixes(),
                 }),
                 el('button', {
                     id: 'cleanup-run-btn',
                     class: 'btn btn-danger btn-sm',
-                    text: '立即清理',
+                    text: t('wk_run_cleanup'),
                     onclick: () => runCleanupPackages(),
                 }),
             ]),
             el('div', { class: 'card-body', style: 'display:grid;gap:10px' }, [
                 el('p', {
                     class: 'muted',
-                    text: '任务结束会自动清理「本次类文件」+ 下方前缀包目录。立即清理会对所有在线空闲建模机执行；忙碌节点会跳过。仅删除 WT_HOME 下 src / src_gen / codebase / db/sql3 中匹配前缀的目录。',
+                    text: t('wk_cleanup_desc'),
                 }),
                 el('label', { class: 'field' }, [
-                    el('span', { class: 'field-label', text: '包路径前缀（每行一条，如 ext、com/example）' }),
+                    el('span', { class: 'field-label', text: t('wk_prefix_label') }),
                     el('textarea', {
                         id: 'cleanup-prefixes-input',
                         class: 'input',
@@ -136,9 +170,9 @@ export function renderWorkers(container) {
         try {
             const data = await api.cleanupPrefixes();
             input.value = (data.prefixes || []).join('\n');
-            if (hint) hint.textContent = `当前 ${ (data.prefixes || []).length } 条`;
+            if (hint) hint.textContent = t('wk_prefix_count', { n: (data.prefixes || []).length });
         } catch (error) {
-            toast(error.message || '加载清理名单失败', 'error');
+            toast(error.message || t('wk_load_prefix_fail'), 'error');
         }
     }
 
@@ -148,7 +182,7 @@ export function renderWorkers(container) {
         const input = document.getElementById('cleanup-prefixes-input');
         if (runBtn) {
             runBtn.disabled = busy;
-            runBtn.textContent = busy ? '清理中…' : '立即清理';
+            runBtn.textContent = busy ? t('wk_cleaning') : t('wk_run_cleanup');
         }
         if (saveBtn) saveBtn.disabled = busy;
         if (input) input.disabled = busy;
@@ -181,21 +215,23 @@ export function renderWorkers(container) {
         const saveBtn = document.getElementById('cleanup-save-btn');
         if (saveBtn) {
             saveBtn.disabled = true;
-            saveBtn.textContent = '保存中…';
+            saveBtn.textContent = t('wk_saving');
         }
         try {
             const data = await api.updateCleanupPrefixes(prefixes);
             input.value = (data.prefixes || []).join('\n');
-            toast('清理名单已保存', 'success');
-            showCleanupStatus('info', `名单已保存（${(data.prefixes || []).length} 条）`);
+            toast(t('wk_list_saved'), 'success');
+            showCleanupStatus('info', t('wk_list_saved_n', { n: (data.prefixes || []).length }));
             loadCleanupPrefixes();
         } catch (error) {
-            toast(error.message || '保存失败', 'error');
-            showCleanupStatus('danger', `保存失败：${error.message || '未知错误'}`);
+            toast(error.message || t('wk_save_failed'), 'error');
+            showCleanupStatus('danger', t('wk_save_failed_detail', {
+                msg: error.message || t('wk_unknown_error'),
+            }));
         } finally {
             if (saveBtn) {
                 saveBtn.disabled = false;
-                saveBtn.textContent = '保存名单';
+                saveBtn.textContent = t('wk_save_list');
             }
         }
     }
@@ -206,22 +242,20 @@ export function renderWorkers(container) {
             .split(/\r?\n/)
             .map((line) => line.trim())
             .filter(Boolean);
+        const list = prefixes.length ? prefixes.join('、') : t('wk_cleanup_empty_list');
         const ok = await confirmDialog({
-            title: '立即清理远程包目录？',
-            message:
-                `将在所有在线空闲建模机上删除以下前缀目录（src / src_gen / codebase / db/sql3）：\n`
-                + (prefixes.length ? prefixes.join('、') : '（当前名单为空，不会删除任何目录）')
-                + '\n忙碌中的建模机会跳过。此操作不可恢复。',
+            title: t('wk_cleanup_confirm_title'),
+            message: t('wk_cleanup_confirm_msg', { list }),
             danger: true,
-            confirmText: '确认清理',
+            confirmText: t('wk_cleanup_confirm_btn'),
         });
         if (!ok) return;
 
         setCleanupBusy(true);
-        showCleanupStatus('info', '正在清理远程包目录…', [
-            el('div', { class: 'faint', text: '已保存名单并开始请求，请稍候（可能需要一两分钟）' }),
+        showCleanupStatus('info', t('wk_cleanup_running'), [
+            el('div', { class: 'faint', text: t('wk_cleanup_running_hint') }),
         ]);
-        toast('已开始远程清理', 'info', 3000);
+        toast(t('wk_cleanup_started'), 'info', 3000);
 
         try {
             // 先保存当前编辑，避免名单与界面不一致
@@ -231,7 +265,7 @@ export function renderWorkers(container) {
             const succeeded = rows.filter((r) => r.status === 'ok').length;
             const skipped = rows.filter((r) => r.status === 'skipped').length;
             const failed = rows.filter((r) => r.status === 'error');
-            const summary = `清理完成：成功 ${succeeded}，跳过 ${skipped}，失败 ${failed.length}`;
+            const summary = t('wk_cleanup_done', { ok: succeeded, skip: skipped, fail: failed.length });
             const details = rows.length
                 ? rows.map((row) => {
                     const mark = row.status === 'ok' ? '✓' : row.status === 'skipped' ? '·' : '✕';
@@ -240,7 +274,7 @@ export function renderWorkers(container) {
                         text: `${mark} ${row.label || row.worker_id}${extra}`,
                     });
                 })
-                : [el('div', { class: 'faint', text: '当前没有可清理的建模机（全部离线或名单为空）' })];
+                : [el('div', { class: 'faint', text: t('wk_cleanup_none') })];
 
             if (failed.length) {
                 toast(summary, 'warning', 8000);
@@ -253,9 +287,9 @@ export function renderWorkers(container) {
                 showCleanupStatus('success', summary, details);
             }
         } catch (error) {
-            const message = error.message || '清理失败';
+            const message = error.message || t('wk_cleanup_failed');
             toast(message, 'error', 8000);
-            showCleanupStatus('danger', `清理失败：${message}`);
+            showCleanupStatus('danger', t('wk_cleanup_failed_detail', { msg: message }));
         } finally {
             setCleanupBusy(false);
         }
@@ -273,28 +307,31 @@ export function renderWorkers(container) {
             const codes = await api.pairingCodes();
             clear(body);
             if (!codes.length) {
-                body.append(el('div', { class: 'faint', text: '暂无注册码' }));
+                body.append(el('div', { class: 'faint', text: t('wk_no_codes') }));
                 return;
             }
             codes.slice(0, 8).forEach((item) => {
-                const meta = CODE_STATE[item.state] || { label: item.state, tone: 'muted' };
+                const meta = codeStateMeta(item.state);
                 body.append(el('div', { class: 'row', style: 'padding:6px 0;border-top:1px solid var(--border)' }, [
                     el('span', { class: 'mono', text: item.code }),
                     el('span', { class: `badge badge-${meta.tone}`, text: meta.label }),
                     el('span', { class: 'faint', text: item.label || '' }),
                     el('span', { class: 'spacer' }),
-                    el('span', { class: 'faint', text: `${item.uses}/${item.max_uses} 次` }),
+                    el('span', {
+                        class: 'faint',
+                        text: t('wk_uses_n', { used: item.uses, max: item.max_uses }),
+                    }),
                     item.allowed_versions?.length
                         ? el('span', { class: 'badge', text: item.allowed_versions.join(',') })
-                        : el('span', { class: 'badge', text: '不限版本' }),
+                        : el('span', { class: 'badge', text: t('wk_any_version') }),
                     item.state === 'active'
                         ? el('button', {
                             class: 'btn btn-sm btn-danger',
-                            text: '吊销',
+                            text: t('revoke'),
                             onclick: async () => {
                                 try {
                                     await api.revokePairingCode(item.code);
-                                    toast('已吊销', 'success');
+                                    toast(t('wk_revoked_ok'), 'success');
                                     loadCodes();
                                 } catch (error) {
                                     toast(error.message, 'error');
@@ -310,8 +347,8 @@ export function renderWorkers(container) {
     }
 
     function createCodeDialog() {
-        const label = el('input', { type: 'text', placeholder: '例如：李工的 WC10.2 虚拟机' });
-        const versions = el('input', { type: 'text', placeholder: '例如 10.2,12.0（留空=不限）' });
+        const label = el('input', { type: 'text', placeholder: t('wk_code_label_ph') });
+        const versions = el('input', { type: 'text', placeholder: t('wk_code_ver_ph') });
         const uses = el('input', { type: 'number', value: '1', min: '1', max: '20' });
         const ttl = el('input', { type: 'number', value: '24', min: '1', max: '720' });
         const root = document.getElementById('modal-root');
@@ -324,21 +361,21 @@ export function renderWorkers(container) {
 
         root.append(el('div', { class: 'modal' }, [
             el('div', { class: 'modal-body' }, [
-                el('h3', { text: '生成 Agent 注册码' }),
-                el('div', { class: 'field' }, [el('label', { text: '备注' }), label]),
+                el('h3', { text: t('wk_gen_code_title') }),
+                el('div', { class: 'field' }, [el('label', { text: t('wk_note') }), label]),
                 el('div', { class: 'field' }, [
-                    el('label', { text: '授权版本（逗号分隔）' }),
+                    el('label', { text: t('wk_allowed_versions') }),
                     versions,
-                    el('span', { class: 'hint', text: 'Agent 上报的能力会被限制在这个范围内；留空表示允许任意版本。' }),
+                    el('span', { class: 'hint', text: t('wk_allowed_hint') }),
                 ]),
-                el('div', { class: 'field' }, [el('label', { text: '可用次数' }), uses]),
-                el('div', { class: 'field' }, [el('label', { text: '有效期（小时）' }), ttl]),
+                el('div', { class: 'field' }, [el('label', { text: t('wk_max_uses') }), uses]),
+                el('div', { class: 'field' }, [el('label', { text: t('wk_ttl_hours') }), ttl]),
             ]),
             el('div', { class: 'modal-foot' }, [
-                el('button', { class: 'btn btn-ghost', text: '取消', onclick: close }),
+                el('button', { class: 'btn btn-ghost', text: t('cancel'), onclick: close }),
                 el('button', {
                     class: 'btn btn-primary',
-                    text: '生成',
+                    text: t('generate'),
                     onclick: async () => {
                         try {
                             const payload = await api.createPairingCode({
@@ -350,9 +387,9 @@ export function renderWorkers(container) {
                             close();
                             loadCodes();
                             showCodeDialog(
-                                '注册码（仅显示这一次）',
+                                t('wk_code_once_title'),
                                 payload.code,
-                                '打开「接入 Agent」→「下载 Agent」填入此码；或 CLI：wm-worker init --code ' + payload.code,
+                                t('wk_code_once_hint', { code: payload.code }),
                             );
                         } catch (error) {
                             toast(error.message, 'error');
@@ -377,12 +414,12 @@ export function renderWorkers(container) {
         const code = el('input', { type: 'text', placeholder: 'WM-XXXX-XXXX-XXXX-XXXX', autocomplete: 'off' });
         const versionSelect = el('select', {}, [
             ...WC_PRESETS.map((p) => el('option', { value: p.version, text: `Windchill ${p.version}` })),
-            el('option', { value: '*', text: '不限（*）' }),
-            el('option', { value: 'custom', text: '自定义…' }),
+            el('option', { value: '*', text: t('wk_ver_any') }),
+            el('option', { value: 'custom', text: t('wk_ver_custom') }),
         ]);
         const versionCustom = el('input', {
             type: 'text',
-            placeholder: '例如 11.0,12.0',
+            placeholder: t('wk_custom_ver_ph'),
             hidden: true,
         });
         const name = el('input', { type: 'text', placeholder: 'WC11' });
@@ -390,10 +427,14 @@ export function renderWorkers(container) {
         const sshHost = el('input', { type: 'text', value: '127.0.0.1' });
         const sshUser = el('input', { type: 'text', value: 'root' });
         const sshPort = el('input', { type: 'number', value: '22', min: '1', max: '65535' });
-        const sshPassword = el('input', { type: 'password', placeholder: '可选', autocomplete: 'new-password' });
+        const sshPassword = el('input', {
+            type: 'password',
+            placeholder: t('wk_optional'),
+            autocomplete: 'new-password',
+        });
         const hub = el('input', { type: 'text', value: url });
-        const binBanner = el('div', { class: 'banner info', text: '正在检查…' });
-        const downloadBtn = el('button', { class: 'btn btn-primary', text: '下载', disabled: true });
+        const binBanner = el('div', { class: 'banner info', text: t('wk_checking') });
+        const downloadBtn = el('button', { class: 'btn btn-primary', text: t('wk_download'), disabled: true });
 
         const applyVersionPreset = () => {
             const key = versionSelect.value;
@@ -423,27 +464,27 @@ export function renderWorkers(container) {
                 if (mode === 'source') {
                     binBanner.className = 'banner info';
                     binBanner.textContent = status.sdk?.available
-                        ? 'Linux / Mac：下载源码包，本机按 BUILD.md 用 PyInstaller 编译后启动。'
-                        : '将现场打包源码（Hub 需在源码树运行，或管理员先 prepare_agent_bins）。';
+                        ? t('wk_src_available')
+                        : t('wk_src_fallback');
                     downloadBtn.disabled = false;
-                    downloadBtn.textContent = '下载 wm-agent-src.zip';
+                    downloadBtn.textContent = t('wk_dl_src');
                     return;
                 }
                 const win = status.platforms?.windows;
                 if (win?.available) {
                     binBanner.className = 'banner info';
-                    binBanner.textContent = 'Windows：下载 zip（exe + config + start.bat），解压后双击 start.bat。';
+                    binBanner.textContent = t('wk_win_available');
                     downloadBtn.disabled = false;
-                    downloadBtn.textContent = '下载 wm-agent-windows.zip';
+                    downloadBtn.textContent = t('wk_dl_win');
                 } else {
                     binBanner.className = 'banner';
-                    binBanner.textContent = '缺少 Windows 预置 exe。管理员执行 python scripts/prepare_agent_bins.py，或改用「源码自编译」。';
+                    binBanner.textContent = t('wk_win_missing');
                     downloadBtn.disabled = true;
-                    downloadBtn.textContent = '下载 wm-agent-windows.zip';
+                    downloadBtn.textContent = t('wk_dl_win');
                 }
             } catch (error) {
                 binBanner.className = 'banner';
-                binBanner.textContent = error.message || '无法检查 Agent 分发状态';
+                binBanner.textContent = error.message || t('wk_bin_check_fail');
                 downloadBtn.disabled = true;
             }
         };
@@ -453,12 +494,12 @@ export function renderWorkers(container) {
             const nodeName = name.value.trim();
             const home = wtHome.value.trim();
             if (!pending || !nodeName || !home) {
-                toast('请填写注册码、节点名称、WT_HOME', 'error');
+                toast(t('wk_fill_required'), 'error');
                 return;
             }
             const wc = resolveVersions();
             if (!wc.length) {
-                toast('请选择或填写 WC 版本', 'error');
+                toast(t('wk_pick_version'), 'error');
                 return;
             }
             const payload = {
@@ -480,14 +521,14 @@ export function renderWorkers(container) {
                 if (mode === 'source') {
                     const { blob, filename } = await api.downloadAgentSdk(payload);
                     downloadBlob(filename, blob);
-                    toast('已下载源码包，见包内 BUILD.md');
+                    toast(t('wk_dl_src_ok'));
                 } else {
                     const { blob, filename } = await api.downloadAgentBundle({
                         platform: 'windows',
                         ...payload,
                     });
                     downloadBlob(filename, blob);
-                    toast('已下载：解压后双击 start.bat');
+                    toast(t('wk_dl_win_ok'));
                 }
             } catch (error) {
                 toast(error.message, 'error');
@@ -499,32 +540,32 @@ export function renderWorkers(container) {
         const formFields = el('div', {}, [
             binBanner,
             el('div', { class: 'grid grid-3', style: 'gap:8px' }, [
-                el('div', { class: 'field' }, [el('label', { text: '注册码 *' }), code]),
+                el('div', { class: 'field' }, [el('label', { text: t('wk_code_req') }), code]),
                 el('div', { class: 'field' }, [
-                    el('label', { text: 'WC 版本 *' }),
+                    el('label', { text: t('wk_wc_req') }),
                     versionSelect,
                     versionCustom,
                 ]),
-                el('div', { class: 'field' }, [el('label', { text: '节点名称 *' }), name]),
-                el('div', { class: 'field' }, [el('label', { text: 'WT_HOME *' }), wtHome]),
-                el('div', { class: 'field' }, [el('label', { text: 'Hub WebSocket' }), hub]),
-                el('div', { class: 'field' }, [el('label', { text: 'SSH 主机' }), sshHost]),
-                el('div', { class: 'field' }, [el('label', { text: 'SSH 用户' }), sshUser]),
-                el('div', { class: 'field' }, [el('label', { text: 'SSH 端口' }), sshPort]),
+                el('div', { class: 'field' }, [el('label', { text: t('wk_name_req') }), name]),
+                el('div', { class: 'field' }, [el('label', { text: t('wk_wt_req') }), wtHome]),
+                el('div', { class: 'field' }, [el('label', { text: t('wk_hub_ws') }), hub]),
+                el('div', { class: 'field' }, [el('label', { text: t('wk_ssh_host') }), sshHost]),
+                el('div', { class: 'field' }, [el('label', { text: t('wk_ssh_user') }), sshUser]),
+                el('div', { class: 'field' }, [el('label', { text: t('wk_ssh_port') }), sshPort]),
             ]),
             el('div', { class: 'field' }, [
-                el('label', { text: 'SSH 密码（可选，虚拟机密码一般不重要）' }),
+                el('label', { text: t('wk_ssh_pass') }),
                 sshPassword,
             ]),
         ]);
 
         const panels = {
             bundle: el('div', { class: 'tab-panel active', 'data-tab': 'bundle' }, [
-                el('p', { class: 'muted', text: '仅 Windows（当前有预置 exe）。Linux / Mac 请用「源码自编译」。' }),
+                el('p', { class: 'muted', text: t('wk_tab_bundle_hint') }),
                 formFields,
             ]),
             source: el('div', { class: 'tab-panel', 'data-tab': 'source' }, [
-                el('p', { class: 'muted', text: 'Linux / Mac（及无预置 exe 时）：下载未编译源码，本机 PyInstaller。' }),
+                el('p', { class: 'muted', text: t('wk_tab_source_hint') }),
             ]),
         };
 
@@ -537,8 +578,8 @@ export function renderWorkers(container) {
         };
 
         const tabDefs = [
-            { id: 'bundle', label: '下载 Agent' },
-            { id: 'source', label: '源码自编译' },
+            { id: 'bundle', label: t('wk_tab_bundle') },
+            { id: 'source', label: t('wk_tab_source') },
         ];
         const tabButtons = tabDefs.map((tab) =>
             el('button', {
@@ -560,13 +601,13 @@ export function renderWorkers(container) {
 
         root.append(el('div', { class: 'modal compact' }, [
             el('div', { class: 'modal-body' }, [
-                el('h3', { text: '在建模机上接入 Agent' }),
+                el('h3', { text: t('wk_guide_title') }),
                 el('div', { class: 'tabs' }, tabButtons),
                 panels.bundle,
                 panels.source,
             ]),
             el('div', { class: 'modal-foot' }, [
-                el('button', { class: 'btn btn-ghost', text: '关闭', onclick: close }),
+                el('button', { class: 'btn btn-ghost', text: t('close'), onclick: close }),
                 downloadBtn,
             ]),
         ]));
@@ -590,23 +631,33 @@ export function renderWorkers(container) {
     function render(workers) {
         const host = tableWrap;
         clear(host);
-        hint.textContent = `共 ${workers.length} 台`;
+        hint.textContent = t('wk_count', { n: workers.length });
 
         if (!workers.length) {
-            host.append(emptyState('还没有建模机。请检查 modeling.servers.yaml（含 kind: local 本机工具包），或让同事注册自建 Agent。'));
+            host.append(emptyState(t('wk_empty')));
             return;
         }
 
+        const colTitles = [
+            t('col_name'),
+            t('col_source'),
+            t('col_status'),
+            t('col_wc'),
+            t('col_os'),
+            t('col_concurrency'),
+            t('col_current_job'),
+            t('col_heartbeat'),
+            t('col_actions'),
+        ];
         const table = el('table', {}, [
-            el('thead', {}, [el('tr', {}, ['名称', '来源', '状态', 'WC 版本', '系统', '并发', '当前任务', '心跳', '操作']
-                .map((title) => el('th', { text: title })))]),
+            el('thead', {}, [el('tr', {}, colTitles.map((title) => el('th', { text: title })))]),
             el('tbody', {}, workers.map((worker) => renderRow(worker))),
         ]);
         host.append(table);
     }
 
     function renderRow(worker) {
-        const meta = STATUS_META[worker.status] || { label: worker.status, tone: 'muted' };
+        const meta = workerStatusMeta(worker.status);
         const caps = worker.capabilities || {};
 
         return el('tr', {}, [
@@ -623,36 +674,36 @@ export function renderWorkers(container) {
                     text: version,
                 }),
             )),
-            el('td', { text: caps.os || '—' }),
+            el('td', { text: caps.os || t('none_dash') }),
             el('td', { class: 'num', text: caps.concurrency ?? 1 }),
             el('td', {}, [
                 worker.current_job_id
                     ? el('a', { class: 'mono', href: `#/jobs/${worker.current_job_id}`, text: worker.current_job_id.slice(-8) })
-                    : el('span', { class: 'faint', text: '空闲' }),
+                    : el('span', { class: 'faint', text: t('idle') }),
             ]),
             el('td', {
                 text: (worker.kind === 'ssh' || worker.kind === 'local')
-                    ? '—'
+                    ? t('none_dash')
                     : relativeTime(worker.last_heartbeat),
                 title: formatTime(worker.last_heartbeat),
             }),
             el('td', {}, [el('div', { class: 'row' }, isAdmin() ? [
                 el('button', {
                     class: 'btn btn-sm btn-ghost',
-                    text: worker.enabled ? '停用' : '启用',
+                    text: worker.enabled ? t('wk_disable') : t('wk_enable'),
                     onclick: async () => {
                         if (worker.enabled) {
                             const ok = await confirmDialog({
-                                title: '停用建模机？',
-                                message: `停用后「${worker.label}」不再接收新任务，正在执行的任务不受影响。`,
+                                title: t('wk_disable_title'),
+                                message: t('wk_disable_msg', { name: worker.label }),
                                 danger: true,
-                                confirmText: '停用',
+                                confirmText: t('wk_disable'),
                             });
                             if (!ok) return;
                         }
                         try {
                             await api.setWorkerEnabled(worker.id, !worker.enabled);
-                            toast(worker.enabled ? '已停用' : '已启用', 'success');
+                            toast(worker.enabled ? t('wk_disabled_ok') : t('wk_enabled_ok'), 'success');
                             load();
                         } catch (error) {
                             toast(error.message, 'error');
@@ -661,33 +712,36 @@ export function renderWorkers(container) {
                 }),
                 el('button', {
                     class: 'btn btn-sm btn-ghost',
-                    text: '能力',
+                    text: t('wk_caps'),
                     onclick: () => editCapabilities(worker),
                 }),
                 el('button', {
                     class: 'btn btn-sm btn-danger',
-                    text: '删除',
+                    text: t('delete'),
                     onclick: async () => {
                         const hubHint = (worker.kind === 'ssh' || worker.kind === 'local')
-                            ? '若仍在 modeling.servers.yaml，下次启动/同步会再次出现。'
-                            : 'Agent 需重新配对才能再接入。';
+                            ? t('wk_delete_hub_hint')
+                            : t('wk_delete_agent_hint');
                         const ok = await confirmDialog({
-                            title: '删除建模机？',
-                            message: `将从列表移除「${worker.label || worker.id}」。${hubHint}`,
+                            title: t('wk_delete_title'),
+                            message: t('wk_delete_msg', {
+                                name: worker.label || worker.id,
+                                hint: hubHint,
+                            }),
                             danger: true,
-                            confirmText: '删除',
+                            confirmText: t('delete'),
                         });
                         if (!ok) return;
                         try {
                             await api.deleteWorker(worker.id);
-                            toast('已删除', 'success');
+                            toast(t('deleted'), 'success');
                             load();
                         } catch (error) {
                             toast(error.message, 'error');
                         }
                     },
                 }),
-            ] : [el('span', { class: 'faint', text: '只读' })])]),
+            ] : [el('span', { class: 'faint', text: t('readonly') })])]),
         ]);
     }
 
@@ -696,7 +750,7 @@ export function renderWorkers(container) {
         const input = el('input', {
             type: 'text',
             value: (caps.wc_versions || []).join(', '),
-            placeholder: '例如 11.0, 12.0 或 *',
+            placeholder: t('wk_ver_ph'),
         });
         const root = document.getElementById('modal-root');
         clear(root);
@@ -708,27 +762,29 @@ export function renderWorkers(container) {
 
         root.append(el('div', { class: 'modal' }, [
             el('div', { class: 'modal-body' }, [
-                el('h3', { text: `编辑能力：${worker.label}` }),
+                el('h3', { text: t('wk_edit_caps', { name: worker.label }) }),
                 el('div', { class: 'field' }, [
-                    el('label', { text: '可提供的 Windchill 版本（逗号分隔，* 表示全部）' }),
+                    el('label', { text: t('wk_caps_versions') }),
                     input,
-                    el('span', { class: 'hint', text: '用户提交时选择的版本必须命中这里，否则任务会继续排队等待。' }),
+                    el('span', { class: 'hint', text: t('wk_caps_hint') }),
                 ]),
                 el('div', { class: 'field' }, [
-                    el('label', { text: `WT_HOME（${caps.wt_home || '未填写'}）` }),
+                    el('label', {
+                        text: t('wk_wt_home_label', { home: caps.wt_home || t('wk_not_set') }),
+                    }),
                     el('span', {
                         class: 'hint',
                         text: worker.kind === 'local'
-                            ? '本机工具包的 WT_HOME 对应 toolkit_root/windchill，由 modeling.servers.yaml 维护。'
-                            : 'WT_HOME 由 modeling.servers.yaml 维护，Agent 节点由 Agent 自报。',
+                            ? t('wk_wt_local_hint')
+                            : t('wk_wt_other_hint'),
                     }),
                 ]),
             ]),
             el('div', { class: 'modal-foot' }, [
-                el('button', { class: 'btn btn-ghost', text: '取消', onclick: close }),
+                el('button', { class: 'btn btn-ghost', text: t('cancel'), onclick: close }),
                 el('button', {
                     class: 'btn btn-primary',
-                    text: '保存',
+                    text: t('save'),
                     onclick: async () => {
                         const versions = input.value.split(',').map((item) => item.trim()).filter(Boolean);
                         try {
@@ -738,7 +794,7 @@ export function renderWorkers(container) {
                                 wt_home: caps.wt_home || '',
                                 concurrency: caps.concurrency || 1,
                             });
-                            toast('已更新', 'success');
+                            toast(t('wk_updated'), 'success');
                             close();
                             load();
                         } catch (error) {

@@ -1,5 +1,7 @@
 /** UI 基础件：DOM 助手、格式化、Toast、Modal、状态徽标。 */
 
+import { t } from './prefs.js';
+
 export function el(tag, attrs = {}, children = []) {
     const node = document.createElement(tag);
     Object.entries(attrs).forEach(([key, value]) => {
@@ -62,9 +64,9 @@ export function formatDuration(seconds) {
 }
 
 export function formatTime(iso, { withDate = true } = {}) {
-    if (!iso) return '—';
+    if (!iso) return t('none_dash');
     const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) return '—';
+    if (Number.isNaN(date.getTime())) return t('none_dash');
     const pad = (n) => String(n).padStart(2, '0');
     const clock = `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
     if (!withDate) return clock;
@@ -72,48 +74,61 @@ export function formatTime(iso, { withDate = true } = {}) {
 }
 
 export function relativeTime(iso) {
-    if (!iso) return '—';
+    if (!iso) return t('none_dash');
     const then = new Date(iso).getTime();
-    if (Number.isNaN(then)) return '—';
+    if (Number.isNaN(then)) return t('none_dash');
     const diff = Date.now() - then;
-    if (diff < 60000) return '刚刚';
-    if (diff < 3600000) return `${Math.floor(diff / 60000)} 分钟前`;
-    if (diff < 86400000) return `${Math.floor(diff / 3600000)} 小时前`;
-    return `${Math.floor(diff / 86400000)} 天前`;
+    if (diff < 60000) return t('just_now');
+    if (diff < 3600000) return t('minutes_ago', { n: Math.floor(diff / 60000) });
+    if (diff < 86400000) return t('hours_ago', { n: Math.floor(diff / 3600000) });
+    return t('days_ago', { n: Math.floor(diff / 86400000) });
 }
 
-export const JOB_STATUS = {
-    draft: { label: '草稿', tone: 'muted' },
-    queued: { label: '排队中', tone: 'info' },
-    dispatching: { label: '调度中', tone: 'info' },
-    running: { label: '执行中', tone: 'primary' },
-    canceling: { label: '取消中', tone: 'warning' },
-    canceled: { label: '已取消', tone: 'muted' },
-    succeeded: { label: '已完成', tone: 'success' },
-    failed: { label: '失败', tone: 'danger' },
-    lost: { label: '失联', tone: 'warning' },
+const JOB_TONES = {
+    draft: 'muted',
+    queued: 'info',
+    dispatching: 'info',
+    running: 'primary',
+    canceling: 'warning',
+    canceled: 'muted',
+    succeeded: 'success',
+    failed: 'danger',
+    lost: 'warning',
 };
+
+/** @deprecated 用 statusBadge；保留兼容导出供旧引用 */
+export const JOB_STATUS = new Proxy({}, {
+    get(_target, status) {
+        if (typeof status !== 'string') return undefined;
+        return { label: t(`job_${status}`), tone: JOB_TONES[status] || 'muted' };
+    },
+});
 
 export const STEP_SEQUENCE = ['prepare', 'upload', 'generate', 'collect'];
-export const STEP_LABEL = {
-    pending: '待开始',
-    prepare: '准备目录',
-    upload: '上传模型',
-    generate: '生成代码',
-    collect: '收集结果',
-    done: '已完成',
-};
+
+export function stepLabel(name) {
+    return t(`step_${name}`) || name;
+}
+
+/** @deprecated 用 stepLabel */
+export const STEP_LABEL = new Proxy({}, {
+    get(_target, name) {
+        if (typeof name !== 'string') return undefined;
+        return stepLabel(name);
+    },
+});
 
 export function statusBadge(status) {
-    const meta = JOB_STATUS[status] || { label: status, tone: 'muted' };
-    return el('span', { class: `badge badge-dot badge-${meta.tone}`, text: meta.label });
+    const tone = JOB_TONES[status] || 'muted';
+    const label = t(`job_${status}`) !== `job_${status}` ? t(`job_${status}`) : status;
+    return el('span', { class: `badge badge-dot badge-${tone}`, text: label });
 }
 
 export function versionBadge(version, label) {
     return el('span', {
         class: `badge badge-${version ? 'primary' : ''}`,
-        text: label || version || '自动',
-        title: version ? `Windchill ${version}` : '未指定版本：由调度器自动选择',
+        text: label || version || t('auto'),
+        title: version ? `Windchill ${version}` : t('version_auto_title'),
     });
 }
 
@@ -127,7 +142,7 @@ export function stepBar(step, status) {
         let cls = 'step';
         if (index < activeIndex || finished) cls += ' done';
         else if (index === activeIndex) cls += failed ? ' failed' : ' active';
-        return el('span', { class: cls, text: STEP_LABEL[name] || name });
+        return el('span', { class: cls, text: stepLabel(name) });
     });
 
     return el('div', { class: 'steps' }, nodes);
@@ -156,7 +171,8 @@ export function toast(message, tone = 'info', timeout = 4200) {
 }
 
 // ── Modal ─────────────────────────────────────────────────────────
-export function confirmDialog({ title, message, confirmText = '确定', danger = false }) {
+export function confirmDialog({ title, message, confirmText, danger = false }) {
+    const confirmLabel = confirmText || t('confirm');
     return new Promise((resolve) => {
         const root = document.getElementById('modal-root');
         clear(root);
@@ -175,10 +191,10 @@ export function confirmDialog({ title, message, confirmText = '确定', danger =
                     el('p', { class: 'muted', text: message }),
                 ]),
                 el('div', { class: 'modal-foot' }, [
-                    el('button', { class: 'btn btn-ghost', text: '取消', onclick: () => close(false) }),
+                    el('button', { class: 'btn btn-ghost', text: t('cancel'), onclick: () => close(false) }),
                     el('button', {
                         class: `btn ${danger ? 'btn-danger' : 'btn-primary'}`,
-                        text: confirmText,
+                        text: confirmLabel,
                         onclick: () => close(true),
                     }),
                 ]),
@@ -201,18 +217,18 @@ export function showContactDialog({ email = '', gitee = '' } = {}) {
     const rows = [];
     if (email) {
         rows.push(el('div', { class: 'contact-row' }, [
-            el('div', { class: 'faint', text: '邮箱' }),
+            el('div', { class: 'faint', text: t('email') }),
             el('div', { class: 'code-box', text: email }),
             el('button', {
                 class: 'btn btn-ghost btn-sm',
                 type: 'button',
-                text: '复制',
+                text: t('copy'),
                 onclick: async () => {
                     try {
                         await navigator.clipboard.writeText(email);
-                        toast('已复制邮箱', 'success');
+                        toast(t('copied_email'), 'success');
                     } catch {
-                        toast('复制失败，请手动选择', 'warning');
+                        toast(t('copy_failed'), 'warning');
                     }
                 },
             }),
@@ -231,29 +247,29 @@ export function showContactDialog({ email = '', gitee = '' } = {}) {
             el('button', {
                 class: 'btn btn-ghost btn-sm',
                 type: 'button',
-                text: '复制',
+                text: t('copy'),
                 onclick: async () => {
                     try {
                         await navigator.clipboard.writeText(gitee);
-                        toast('已复制链接', 'success');
+                        toast(t('copied_link'), 'success');
                     } catch {
-                        toast('复制失败，请手动选择', 'warning');
+                        toast(t('copy_failed'), 'warning');
                     }
                 },
             }),
         ]));
     }
     if (!rows.length) {
-        rows.push(el('p', { class: 'muted', text: '暂未配置联系方式' }));
+        rows.push(el('p', { class: 'muted', text: t('no_contact') }));
     }
     root.append(
         el('div', { class: 'modal compact' }, [
             el('div', { class: 'modal-body' }, [
-                el('h3', { text: '联系管理员' }),
+                el('h3', { text: t('contact_admin') }),
                 ...rows,
             ]),
             el('div', { class: 'modal-foot' }, [
-                el('button', { class: 'btn btn-primary', text: '关闭', onclick: close }),
+                el('button', { class: 'btn btn-primary', text: t('close'), onclick: close }),
             ]),
         ]),
     );
@@ -276,22 +292,26 @@ export function showCodeDialog(title, code, hint, { once = true } = {}) {
                 el('h3', { text: title }),
                 hint ? el('p', { class: 'muted', text: hint }) : null,
                 el('div', { class: 'code-box', text: code }),
-                once ? el('p', { class: 'faint', text: '关闭后不再展示，请立即复制保存。' }) : null,
+                once ? el('p', { class: 'faint', text: t('code_once_hint') }) : null,
             ]),
             el('div', { class: 'modal-foot' }, [
                 el('button', {
                     class: 'btn btn-ghost',
-                    text: '复制',
+                    text: t('copy'),
                     onclick: async () => {
                         try {
                             await navigator.clipboard.writeText(code);
-                            toast('已复制到剪贴板', 'success');
+                            toast(t('copied_clipboard'), 'success');
                         } catch {
-                            toast('复制失败，请手动选择文本', 'warning');
+                            toast(t('copy_failed_text'), 'warning');
                         }
                     },
                 }),
-                el('button', { class: 'btn btn-primary', text: once ? '我已保存' : '关闭', onclick: close }),
+                el('button', {
+                    class: 'btn btn-primary',
+                    text: once ? t('saved_ack') : t('close'),
+                    onclick: close,
+                }),
             ]),
         ]),
     );

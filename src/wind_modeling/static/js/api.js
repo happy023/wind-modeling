@@ -3,6 +3,8 @@
  * 约定：所有错误统一抛 ApiError（带 code / status），页面只处理这一种异常。
  */
 
+import { t } from './prefs.js';
+
 const BASE = '/api/v1';
 
 export class ApiError extends Error {
@@ -19,7 +21,7 @@ async function request(path, options = {}) {
     try {
         response = await fetch(`${BASE}${path}`, options);
     } catch (error) {
-        throw new ApiError('网络请求失败，请检查服务是否可用', { code: 'network' });
+        throw new ApiError(t('api_network'), { code: 'network' });
     }
 
     if (response.status === 204) return null;
@@ -30,7 +32,7 @@ async function request(path, options = {}) {
         : await response.text();
 
     if (!response.ok) {
-        const detail = (payload && payload.detail) || `请求失败（HTTP ${response.status}）`;
+        const detail = (payload && payload.detail) || t('api_http_failed', { status: response.status });
         throw new ApiError(detail, {
             status: response.status,
             code: (payload && payload.code) || '',
@@ -157,10 +159,10 @@ export const api = {
                 body: JSON.stringify(payload),
             });
         } catch {
-            throw new ApiError('网络请求失败，请检查服务是否可用', { code: 'network' });
+            throw new ApiError(t('api_network'), { code: 'network' });
         }
         if (!response.ok) {
-            let detail = `请求失败（HTTP ${response.status}）`;
+            let detail = t('api_http_failed', { status: response.status });
             let code = '';
             try {
                 const body = await response.json();
@@ -184,10 +186,10 @@ export const api = {
                 body: JSON.stringify(payload),
             });
         } catch {
-            throw new ApiError('网络请求失败，请检查服务是否可用', { code: 'network' });
+            throw new ApiError(t('api_network'), { code: 'network' });
         }
         if (!response.ok) {
-            let detail = `请求失败（HTTP ${response.status}）`;
+            let detail = t('api_http_failed', { status: response.status });
             let code = '';
             try {
                 const body = await response.json();
@@ -254,13 +256,13 @@ export const api = {
                 if (xhr.status >= 200 && xhr.status < 300) {
                     resolve(payload);
                 } else {
-                    reject(new ApiError((payload && payload.detail) || '提交失败', {
+                    reject(new ApiError((payload && payload.detail) || t('api_submit_failed'), {
                         status: xhr.status,
                         code: (payload && payload.code) || '',
                     }));
                 }
             });
-            xhr.addEventListener('error', () => reject(new ApiError('上传过程中网络中断')));
+            xhr.addEventListener('error', () => reject(new ApiError(t('api_upload_interrupted'))));
             xhr.send(form);
         });
     },

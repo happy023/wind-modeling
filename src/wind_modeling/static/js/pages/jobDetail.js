@@ -6,13 +6,14 @@ import {
     el, clear, toast, statusBadge, versionBadge, stepBar, formatTime, formatDuration,
     formatBytes, relativeTime, confirmDialog, emptyState,
 } from '../ui.js';
+import { t } from '../prefs.js';
 
 const MAX_LINES = 5000;
 
 export function renderJobDetail(container, params) {
     const jobId = params[0];
     if (!jobId) {
-        container.append(emptyState('缺少任务 ID'));
+        container.append(emptyState(t('jd_missing_id')));
         return;
     }
 
@@ -28,11 +29,11 @@ export function renderJobDetail(container, params) {
     const logCount = el('span', { class: 'sub' });
     const followBtn = el('button', {
         class: 'btn btn-sm btn-ghost',
-        text: '↓ 跟随',
-        title: '自动滚动到底部',
+        text: t('jd_follow'),
+        title: t('jd_follow_title'),
         onclick: () => {
             state.follow = !state.follow;
-            followBtn.textContent = state.follow ? '↓ 跟随' : '⤓ 手动';
+            followBtn.textContent = state.follow ? t('jd_follow') : t('jd_manual');
             followBtn.classList.toggle('btn-primary', state.follow);
             if (state.follow) scrollToBottom();
         },
@@ -41,7 +42,7 @@ export function renderJobDetail(container, params) {
 
     const searchInput = el('input', {
         type: 'search',
-        placeholder: '过滤日志…',
+        placeholder: t('jd_filter_ph'),
         oninput: (event) => {
             state.keyword = event.target.value.trim().toLowerCase();
             applyFilter();
@@ -63,7 +64,7 @@ export function renderJobDetail(container, params) {
 
     const logCard = el('div', { class: 'card console' }, [
         el('div', { class: 'console-toolbar' }, [
-            el('strong', { text: '实时日志' }),
+            el('strong', { text: t('jd_live_log') }),
             searchInput,
             ...levelChips,
             el('span', { class: 'spacer' }),
@@ -71,7 +72,7 @@ export function renderJobDetail(container, params) {
             followBtn,
             el('button', {
                 class: 'btn btn-sm btn-ghost',
-                text: '清屏',
+                text: t('jd_clear'),
                 onclick: () => clear(logView),
             }),
         ]),
@@ -114,7 +115,7 @@ export function renderJobDetail(container, params) {
         const atBottom = logView.scrollTop + logView.clientHeight >= logView.scrollHeight - 40;
         if (!atBottom && state.follow) {
             state.follow = false;
-            followBtn.textContent = '⤓ 手动';
+            followBtn.textContent = t('jd_manual');
             followBtn.classList.remove('btn-primary');
         }
     });
@@ -128,7 +129,7 @@ export function renderJobDetail(container, params) {
         headCard.append(
             el('div', { class: 'card-body' }, [
                 el('div', { class: 'detail-head' }, [
-                    el('h2', { text: job.label || `任务 ${job.id.slice(-8)}` }),
+                    el('h2', { text: job.label || t('jd_job_title', { id: job.id.slice(-8) }) }),
                     statusBadge(job.status),
                     versionBadge(job.requested_version, job.version_label),
                     el('span', { class: 'spacer' }),
@@ -143,7 +144,7 @@ export function renderJobDetail(container, params) {
                     ? el('div', {
                         class: 'banner warning',
                         style: 'margin-top:12px',
-                        text: `清理警告：${job.cleanup_warning}`,
+                        text: t('jd_cleanup_warn', { msg: job.cleanup_warning }),
                     })
                     : null,
             ]),
@@ -155,18 +156,18 @@ export function renderJobDetail(container, params) {
         if (['queued', 'dispatching', 'running'].includes(job.status)) {
             nodes.push(el('button', {
                 class: 'btn btn-danger btn-sm',
-                text: '取消任务',
+                text: t('jd_cancel_btn'),
                 onclick: async () => {
                     const ok = await confirmDialog({
-                        title: '取消任务？',
-                        message: '任务会在当前步骤结束后停止，正在执行的风控命令不会被强杀。',
+                        title: t('cancel_job_title'),
+                        message: t('jd_cancel_msg'),
                         danger: true,
-                        confirmText: '确认取消',
+                        confirmText: t('jd_cancel_confirm'),
                     });
                     if (!ok) return;
                     try {
                         await api.cancelJob(job.id);
-                        toast('已发送取消请求', 'success');
+                        toast(t('jd_cancel_sent'), 'success');
                     } catch (error) {
                         toast(error.message, 'error');
                     }
@@ -176,14 +177,14 @@ export function renderJobDetail(container, params) {
         const canRetry = ['failed', 'lost', 'succeeded', 'canceled'].includes(job.status);
         nodes.push(el('button', {
             class: 'btn btn-soft btn-sm',
-            text: '重新执行',
+            text: t('retry'),
             disabled: canRetry ? null : true,
-            title: canRetry ? '' : '任务结束后才能重新执行',
+            title: canRetry ? '' : t('retry_disabled_title'),
             onclick: async () => {
                 if (!canRetry) return;
                 try {
                     await api.retryJob(job.id);
-                    toast('已重新入队', 'success');
+                    toast(t('retried'), 'success');
                 } catch (error) {
                     toast(error.message, 'error');
                 }
@@ -194,7 +195,7 @@ export function renderJobDetail(container, params) {
             nodes.push(el('a', {
                 class: 'btn btn-success btn-sm',
                 href: api.downloadUrl(job.id),
-                text: total ? `下载结果（${total} 个文件）` : '下载结果',
+                text: total ? t('jd_download_n', { n: total }) : t('jd_download'),
             }));
         }
         return nodes;
@@ -205,15 +206,14 @@ export function renderJobDetail(container, params) {
         const job = state.job;
         if (!job || job.status !== 'queued' || !state.queue?.position) return;
         const wait = state.queue.estimated_wait_seconds;
+        let text = t('jd_queue_banner', { n: state.queue.ahead });
+        if (wait) text += t('jd_queue_eta', { eta: formatDuration(wait) });
+        if (state.queue.reason) text += ` (${state.queue.reason})`;
         queueBanner.append(el('div', {
             class: 'banner info',
             style: 'margin-bottom:16px',
         }, [
-            el('span', {
-                text: `排队中：前面还有 ${state.queue.ahead} 个任务`
-                    + (wait ? `，预计还需 ${formatDuration(wait)}` : '')
-                    + (state.queue.reason ? `（${state.queue.reason}）` : ''),
-            }),
+            el('span', { text }),
         ]));
     }
 
@@ -227,35 +227,46 @@ export function renderJobDetail(container, params) {
 
         detailGrid.append(
             el('div', { class: 'card' }, [
-                el('div', { class: 'card-head' }, [el('h3', { text: '基本信息' })]),
+                el('div', { class: 'card-head' }, [el('h3', { text: t('jd_basic') })]),
                 el('div', { class: 'card-body' }, [
                     el('div', { class: 'kv' }, [
-                        kv('建模机', job.worker_label || '—'),
-                        kv('执行耗时', job.duration_seconds ? formatDuration(job.duration_seconds) : (job.started_at ? '进行中' : '—')),
-                        kv('尝试次数', job.attempt),
-                        kv('提交人', job.submitted_by || '—'),
-                        kv('创建时间', formatTime(job.created_at)),
-                        kv('开始时间', formatTime(job.started_at)),
-                        kv('结束时间', formatTime(job.finished_at)),
-                        kv('日志条数', job.log_count || 0),
+                        kv(t('wb_machine'), job.worker_label || t('none_dash')),
+                        kv(
+                            t('jd_duration'),
+                            job.duration_seconds
+                                ? formatDuration(job.duration_seconds)
+                                : (job.started_at ? t('jd_in_progress') : t('none_dash')),
+                        ),
+                        kv(t('jd_attempts'), job.attempt),
+                        kv(t('jd_submitter'), job.submitted_by || t('none_dash')),
+                        kv(t('jd_created'), formatTime(job.created_at)),
+                        kv(t('jd_started'), formatTime(job.started_at)),
+                        kv(t('jd_finished'), formatTime(job.finished_at)),
+                        kv(t('jd_log_count'), job.log_count || 0),
                     ]),
                     el('div', { style: 'margin-top:14px' }, [
-                        el('div', { class: 'k faint', text: `模型类（${(job.model_classes || []).length}）` }),
+                        el('div', {
+                            class: 'k faint',
+                            text: t('jd_model_classes', { n: (job.model_classes || []).length }),
+                        }),
                         el('div', { class: 'mono', style: 'margin-top:4px' },
-                            (job.model_classes || []).join('\n') || '—'),
+                            (job.model_classes || []).join('\n') || t('none_dash')),
                     ]),
                 ]),
             ]),
             el('div', { class: 'card' }, [
                 el('div', { class: 'card-head' }, [
-                    el('h3', { text: '文件与结果' }),
+                    el('h3', { text: t('jd_files_results') }),
                     el('span', { class: 'spacer' }),
-                    el('span', { class: 'sub', text: `${files.length} 源 / ${results.length} 结果` }),
+                    el('span', {
+                        class: 'sub',
+                        text: t('jd_files_sub', { src: files.length, out: results.length }),
+                    }),
                 ]),
                 el('div', { class: 'card-body' }, [
-                    fileList('上传文件', files, (f) => formatBytes(f.size)),
+                    fileList(t('jd_uploaded'), files, (f) => formatBytes(f.size)),
                     el('div', { style: 'height:12px' }),
-                    fileList('生成结果', results, (f) => formatBytes(f.size)),
+                    fileList(t('jd_generated'), results, (f) => formatBytes(f.size)),
                 ]),
             ]),
         );
@@ -270,7 +281,7 @@ export function renderJobDetail(container, params) {
                         el('span', { class: 'name mono', text: item.rel_path, title: item.rel_path }),
                         el('span', { class: 'size', text: sizeOf(item) }),
                     ])))
-                : el('div', { class: 'faint', text: '—' }),
+                : el('div', { class: 'faint', text: t('none_dash') }),
         ]);
     }
 
@@ -278,12 +289,15 @@ export function renderJobDetail(container, params) {
         const events = state.job?.events || [];
         if (!events.length) return;
         detailGrid.append(el('div', { class: 'card' }, [
-            el('div', { class: 'card-head' }, [el('h3', { text: '状态变更' })]),
+            el('div', { class: 'card-head' }, [el('h3', { text: t('jd_timeline') })]),
             el('div', { class: 'card-body' }, [
                 el('div', { class: 'timeline' }, events.map((event) => el('div', { class: 'timeline-item' }, [
                     el('span', { class: 'dot' }),
                     el('span', { class: 'when', text: formatTime(event.ts) }),
-                    el('span', { class: 'mono', text: `${event.from_status || '—'} → ${event.to_status}` }),
+                    el('span', {
+                        class: 'mono',
+                        text: `${event.from_status || t('none_dash')} → ${event.to_status}`,
+                    }),
                     event.note ? el('span', { class: 'faint', text: event.note }) : null,
                 ]))),
             ]),
@@ -337,7 +351,7 @@ export function renderJobDetail(container, params) {
         onClose: () => document.dispatchEvent(new CustomEvent('wm-socket', { detail: { online: false } })),
         onLog: (entry) => {
             appendLine(entry);
-            logCount.textContent = `${logView.childElementCount} 行`;
+            logCount.textContent = t('jd_log_lines', { n: logView.childElementCount });
         },
         onJob: (job, queue) => {
             if (job) state.job = job;
@@ -371,7 +385,7 @@ export function renderJobDetail(container, params) {
             }
             // 用已见最大 seq 初始化，避免服务端 backlog 全量重发（双份渲染）
             socket.lastSeq = since;
-            logCount.textContent = `${count} 行`;
+            logCount.textContent = t('jd_log_lines', { n: count });
         } catch (error) {
             toast(error.message, 'error');
         }
@@ -395,6 +409,6 @@ export function renderJobDetail(container, params) {
 function kv(key, value) {
     return el('div', { class: 'kv-item' }, [
         el('div', { class: 'k', text: key }),
-        el('div', { class: 'v', text: value === null || value === undefined || value === '' ? '—' : String(value) }),
+        el('div', { class: 'v', text: value === null || value === undefined || value === '' ? t('none_dash') : String(value) }),
     ]);
 }

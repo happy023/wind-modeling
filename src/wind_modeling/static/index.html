@@ -18,21 +18,21 @@
             <div class="brand">
                 <span class="brand-mark">W</span>
                 <span class="brand-text">
-                    <strong>Windchill 拉模</strong>
-                    <small>在线建模平台</small>
+                    <strong data-i18n="app_title_short">Windchill 拉模</strong>
+                    <small data-i18n="app_subtitle">在线建模平台</small>
                 </span>
             </div>
 
             <nav class="nav" id="nav">
                 <a class="nav-item" href="#/workbench" data-route="workbench">
-                    <span class="nav-icon">▲</span><span>工作台</span>
+                    <span class="nav-icon">▲</span><span data-i18n="nav_workbench">工作台</span>
                 </a>
                 <a class="nav-item" href="#/jobs" data-route="jobs">
-                    <span class="nav-icon">▤</span><span>任务</span>
+                    <span class="nav-icon">▤</span><span data-i18n="nav_jobs">任务</span>
                     <span class="nav-badge" id="nav-job-badge" hidden>0</span>
                 </a>
                 <a class="nav-item" href="#/workers" data-route="workers">
-                    <span class="nav-icon">▣</span><span>建模机</span>
+                    <span class="nav-icon">▣</span><span data-i18n="nav_workers">建模机</span>
                 </a>
                 <a class="nav-item" href="#/monitor" data-route="monitor" id="nav-monitor" hidden>
                     <span class="nav-icon">◔</span><span data-i18n="monitor">监控</span>
@@ -50,7 +50,7 @@
 
             <div class="sidebar-foot">
                 <div class="status-pill" id="conn-status">
-                    <span class="dot"></span><span class="text">连接中…</span>
+                    <span class="dot"></span><span class="text" data-i18n="conn_connecting">连接中…</span>
                 </div>
                 <div class="sidebar-meta" id="version-meta">—</div>
             </div>
@@ -59,7 +59,7 @@
         <!-- ── 主区域 ──────────────────────────────────────────── -->
         <div class="main">
             <header class="topbar">
-                <button class="icon-btn only-mobile" id="menu-toggle" aria-label="菜单">☰</button>
+                <button class="icon-btn only-mobile" id="menu-toggle" aria-label="菜单" data-i18n-aria="menu">☰</button>
                 <div class="topbar-title">
                     <h1 id="page-title">工作台</h1>
                     <p id="page-desc">上传模型源码并提交建模</p>
@@ -68,7 +68,7 @@
                     <span class="faint" id="auth-label" style="margin-right:8px;font-size:13px">游客</span>
                     <a class="btn btn-ghost btn-sm" id="auth-login" href="#/login">登录</a>
                     <button class="btn btn-ghost btn-sm" id="auth-logout" hidden>退出</button>
-                    <button class="icon-btn" id="refresh-btn" title="刷新数据">↻</button>
+                    <button class="icon-btn" id="refresh-btn" title="刷新数据" data-i18n-title="refresh_data">↻</button>
                 </div>
             </header>
 
@@ -77,10 +77,10 @@
             <footer class="footer">
                 <span id="footer-left">Windchill 拉模在线建模平台</span>
                 <span class="footer-links">
-                    <a href="/">产品首页</a>
-                    <a href="/docs">文档</a>
+                    <a href="/" data-i18n="footer_home">产品首页</a>
+                    <a href="/docs" data-i18n="footer_docs">文档</a>
                     <a href="/api/docs" target="_blank" rel="noreferrer" id="link-openapi" hidden>OpenAPI</a>
-                    <button type="button" class="footer-link-btn" id="contact-admin">联系管理员</button>
+                    <button type="button" class="footer-link-btn" id="contact-admin" data-i18n="contact_admin">联系管理员</button>
                 </span>
             </footer>
         </div>
