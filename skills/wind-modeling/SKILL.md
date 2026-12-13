@@ -1,12 +1,8 @@
 ---
 name: wind-modeling
 description: >-
-  经在线建模平台完成 Windchill 模型建模与产物收集：选建模机与版本、提交 .java 模型源码、
-  等待排队执行、看日志与失败原因、下载 ClassInfo.ser / src_gen / 建模 SQL 并集成回项目。
-  Use when 用户提到拉模、在线建模、建模平台、wind-modeling、wind_modeling，
-  或要求按某个 Windchill 版本建模并收回产物。模型设计与源码编写指导用 windchill-ext；
-  部署、编译、重启、运行验证用 windchill-cli。
-complements: [windchill-ext, windchill-cli]
+  Windchill建模工具。
+  Use when 用户提到拉模、建模、建模平台、wind-modeling、wind_modeling。
 ---
 
 # wind-modeling：经在线建模平台拉模
@@ -21,18 +17,6 @@ python <本 skill 目录>/scripts/wind_modeling.py whoami      # 先确认能连
 
 默认连公网服务 `https://wind-modeling.okcode.cn`；自建平台用 `config init --url <地址>` 切换。
 完整命令、输出字段与错误码见 [references/commands.md](references/commands.md)。
-
-## 分工
-
-三个 skill 相互独立，按需一起加载：
-
-| skill | 负责 |
-|---|---|
-| **windchill-ext** | 模型设计、建模注解怎么写、源码编写指导 |
-| **wind-modeling**（本 skill） | 在线建模、任务管理、产物收集 |
-| **windchill-cli** | 部署、编译、重启、运行验证 |
-
-建模一律走本 skill。
 
 ## 标准流程
 
