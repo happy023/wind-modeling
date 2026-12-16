@@ -39,11 +39,20 @@ servers:
     wc_versions: ["10.2"]
 
   # --- 本机离线工具包（local，主推）：Hub 本机调工具包，无需虚拟机 / SSH / Agent ---
+  # Linux：JDK 目录名必须是 jdk1.8；ant 用 -Dclass.encoding；wt.properties 勿含客户 ext/app
   # local-wc11:
   #   kind: local
   #   label: "云端 WC11 离线建模机"
   #   toolkit_root: D:/vm/windchill-model-toolkit-11   # Linux 例：/opt/wc11-offline
   #   wc_versions: ["11.0"]
+  #   concurrency: 1
+  #   enabled: true
+  # local-wc102:
+  #   kind: local
+  #   label: "云端 WC10.2 离线建模机"
+  #   os: linux
+  #   toolkit_root: /opt/wc102-offline
+  #   wc_versions: ["10.2"]
   #   concurrency: 1
   #   enabled: true
 

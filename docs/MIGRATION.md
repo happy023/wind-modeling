@@ -70,4 +70,5 @@ print(run_pipeline(session))
 1. **prepare 会删除本次类相关远程文件**（`RESULT_TEMPLATES`，含 `src/.../*.java`），并确保包路径目录存在；不做整目录 `rm -rf`，避免误伤同包其它类。流水线结束后（成功/失败/取消）还会再清一次。
 2. 本地上传/结果默认落在平台 `data/`（Web）；CLI 仍由 `--root` / `--out` 指定。
 3. 成功/取消的任务也可在 Web 上「重新执行」。
-4. 源码编码自动检测为 `utf-8` / `gbk`（混编拒绝）；ant 使用对应 `-Dencoding`。
+4. 源码编码自动检测为 `utf-8` / `gbk`（混编拒绝）；ant 必须传 `-Dclass.encoding=UTF-8|GBK`
+   （`tools.xml` 的 javac 属性；`-Dencoding` 无效，2026-12-16 已纠正）。

@@ -52,15 +52,22 @@ servers:
     wc_versions: ["11.0"]
     concurrency: 1
     enabled: true
+  # local-wc102:                      # 多版本再加一条
+  #   kind: local
+  #   label: "云端 WC10.2 离线建模机"
+  #   toolkit_root: /opt/wc102-offline
+  #   wc_versions: ["10.2"]
 ```
 
 要点：
 
 - 必填 `toolkit_root`；不需要 `host` / `user` / `password`
-- 健康探测检查工具包入口与 `windchill/bin/tools.xml`、捆绑 JDK 是否齐全
+- 健康探测检查工具包入口与 `windchill/bin/tools.xml`、捆绑 JDK 是否齐全（Linux 目录名必须是 `jdk1.8`）
+- Linux Hub 走 `linux_toolkit.py`（`bwrap`），传给 ant 的是 `-Dclass.encoding=`（不是 `-Dencoding`）
 - 一机一任务；同一 `toolkit_root` 另有文件锁，避免配置重复指向时目录冲突
 - 多版本 = 多个工具包目录 → yaml 多条 → 多台「离线建模机」
 - 提交时在工作台**选定该机**；忙碌/离线则等待，不会改派到其它节点
+- 源码编码按任务自动识别 utf-8 / gbk（同单不可混传）
 
 ---
 

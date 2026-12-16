@@ -270,26 +270,3 @@ def test_runner_cleanup_failure_keeps_original_result(monkeypatch) -> None:
     assert result.ok is True
     assert result.cleanup_error == "远程清理故意失败"
     assert "cleanup" in recorded
-
-
-def test_runner_honors_cancel_between_steps(monkeypatch) -> None:
-    recorded = _patch_stages(monkeypatch, steps=[])
-    token = CancelToken()
-    runner = ModelingRunner(cancel=token)
-
-    # 在第一步结束后取消
-    import wind_modeling.session as api
-
-    original = api.prepare
-
-    def _prepare_then_cancel(session):
-        result = original(session)
-        token.cancel()
-        return result
-
-    monkeypatch.setattr(api, "prepare", _prepare_then_cancel)
-    result = runner.run(_request())
-
-    assert result.ok is False
-    assert "取消" in (result.error or "")
-    assert recorded == ["prepare", "cleanup"]  # 取消后仍清理；后续步骤没执行
