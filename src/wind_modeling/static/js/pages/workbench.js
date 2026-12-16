@@ -164,7 +164,7 @@ export function renderWorkbench(container) {
     const machineStatus = el('span', { id: 'workbench-machine-status', class: 'machine-status' });
     const labelInput = el('input', { type: 'text', placeholder: t('wb_label_ph') });
     const authorInput = el('input', { type: 'text', placeholder: t('wb_author_ph') });
-    const versionNote = el('div', { class: 'hint' });
+    const versionNote = el('div', { class: 'hint', hidden: true });
 
     const progressBar = el('i');
     const progressRow = el('div', { class: 'progress-row', hidden: true }, [
@@ -515,26 +515,16 @@ export function renderWorkbench(container) {
         if (offlineHint) {
             versionNote.textContent = offlineHint;
             versionNote.className = 'hint';
+            versionNote.hidden = false;
             return;
         }
-        const worker = (store.workers || []).find((item) => item.id === store.workerId);
-        if (store.workerId && worker) {
-            const ver = (worker.capabilities?.wc_versions || []).filter((v) => v && v !== '*').join(',')
-                || t('unlimited');
-            const statusHint = worker.status === 'offline'
-                ? t('wb_offline_queue_hint')
-                : t('wb_busy_wait_hint');
-            versionNote.textContent =
-                t('wb_dispatch_to', { name: worker.label || worker.id, ver })
-                + statusHint
-                + t('wb_no_reassign');
-            versionNote.className = 'hint';
-        } else if (selectableWorkers().length) {
-            versionNote.textContent = t('wb_select_then_submit');
-            versionNote.className = 'hint';
+        if (selectableWorkers().length) {
+            versionNote.textContent = '';
+            versionNote.hidden = true;
         } else {
             versionNote.textContent = t('wb_no_available');
             versionNote.className = 'hint';
+            versionNote.hidden = false;
         }
     }
 
