@@ -1,4 +1,4 @@
-"""generate_code 必须把 session encoding 写进 ant -Dencoding。"""
+"""generate_code 必须把 session encoding 写进 ant -Dclass.encoding。"""
 
 from __future__ import annotations
 
@@ -55,5 +55,5 @@ def test_generate_uses_gbk_encoding(monkeypatch) -> None:
     assert ok is True and err is None
     ant_cmds = [c for c in fake.commands if "tools.xml" in c]
     assert ant_cmds
-    assert all("-Dencoding=gbk" in c for c in ant_cmds)
-    assert all("-Dencoding=utf-8" not in c for c in ant_cmds)
+    assert all("-Dclass.encoding=GBK" in c for c in ant_cmds)
+    assert all("-Dclass.encoding=UTF-8" not in c for c in ant_cmds)

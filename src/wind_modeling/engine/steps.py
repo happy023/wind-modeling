@@ -315,6 +315,8 @@ def generate_code(
         encoding = str(mc.get("encoding") or "utf-8").strip().lower() or "utf-8"
         if encoding not in ("utf-8", "gbk"):
             encoding = "utf-8"
+        # tools.xml javac 属性是 class.encoding（默认 UTF-8）；-Dencoding 无效
+        ant_enc = "GBK" if encoding == "gbk" else "UTF-8"
         # Windows：ant 用 Windchill 自带 ant（windchill shell 环境已配好 JDK）
         ant_prefix = (
             f'"{norm_remote(mc["wt_home"], platform)}\\ant\\bin\\ant.bat"'
@@ -328,14 +330,14 @@ def generate_code(
             # ant -f bin/tools.xml class -Dclass.includes=ext/app/.../*.java
             commands.append(
                 f"{ant_prefix} -f {tools} class -Dclass.includes={package_path}/*.java "
-                f"-Dencoding={encoding}"
+                f"-Dclass.encoding={ant_enc}"
             )
         for model_class in classes:
             package_path, class_name = model_class.rsplit(".", 1)
             # ant -f bin/tools.xml sql_script -Dgen.input=ext.app...*
             commands.append(
                 f"{ant_prefix} -f {tools} sql_script -Dgen.input={package_path}.* "
-                f"-Dencoding={encoding}"
+                f"-Dclass.encoding={ant_enc}"
             )
         commands = list(dict.fromkeys(commands))  # 去重
 

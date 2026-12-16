@@ -59,12 +59,14 @@ def build(root, files, encoding="utf-8"):
                 (wt / folder / rel).mkdir(parents=True, exist_ok=True)
             for src in sources:
                 shutil.copyfile(src, wt / "src" / rel / src.name)
+        # tools.xml javac 读的是 class.encoding（默认 UTF-8），不是 encoding
+        ant_enc = "GBK" if enc in ("gbk", "cp936") else "UTF-8"
         for pkg, sources in packages.items():
             rel = Path(*pkg.split("."))
             for target, prop in [("class", f"-Dclass.includes={rel}/*.java"),
                                  ("sql_script", f"-Dgen.input={pkg}.*")]:
                 subprocess.run([*sandbox, "bash", wt / "ant/bin/ant", "-f", "bin/tools.xml", target, prop,
-                                f"-Dencoding={enc}"],
+                                f"-Dclass.encoding={ant_enc}"],
                                cwd=wt, env=env, check=True)
             for src in sources:
                 cls = src.stem
