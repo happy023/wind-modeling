@@ -107,6 +107,8 @@ async function boot() {
       authLabel.onclick = () => {
         location.hash = "#/settings";
       };
+      authLogin.hidden = true;
+      authLogout.hidden = false;
     } else {
       authLabel.textContent = t("guest");
       authLabel.style.cursor = "";

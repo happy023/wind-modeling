@@ -19,7 +19,7 @@ const STRINGS = {
         guest: '游客',
         admin_suffix: '（管理员）',
         login: '登录',
-        logout: '退出',
+        logout: '退出登录',
         menu: '菜单',
         refresh: '刷新',
         refresh_data: '刷新数据',
