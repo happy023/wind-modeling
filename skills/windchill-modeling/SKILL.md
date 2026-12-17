@@ -1,11 +1,15 @@
 ---
-name: wind-modeling
+name: windchill-modeling
 description: >-
-  Windchill建模工具。
-  Use when 用户提到拉模、建模、建模平台、wind-modeling、wind_modeling。
+  经在线建模平台完成 Windchill 模型建模与产物收集：选建模机与版本、提交 .java 模型源码、
+  等待排队执行、看日志与失败原因、下载 ClassInfo.ser / src_gen / 建模 SQL 并集成回项目。
+  Use when 用户提到拉模、在线建模、建模平台、windchill-modeling、wind-modeling、wind_modeling，
+  或要求按某个 Windchill 版本建模并收回产物。模型设计与源码编写指导用 windchill-ext；
+  部署、编译、重启、运行验证用 windchill-cli。
+complements: [windchill-ext, windchill-cli]
 ---
 
-# wind-modeling：经在线建模平台拉模
+# windchill-modeling：经在线建模平台拉模
 
 `scripts/wind_modeling.py` 是平台的客户端 CLI（下文简写 `wind_modeling`），本质是一个 REST 客户端：
 只用 Python 标准库，**以游客身份**调用平台接口，不依赖本地 Windchill 环境、建模工具包或 SSH。
@@ -89,8 +93,9 @@ stderr 里 `error.hint` 是给 agent 的下一步建议，先读它。
 
 ## 维护约定
 
-- 源在本仓库 `skills/wind-modeling/`（`SKILL.md`、`references/`、`scripts/wind_modeling.py`），
-  拷贝整个目录即安装；或 `wind_modeling skill install`（可加 `--target claude` / `--target cursor`，
-  `--project` 装到当前项目）。
+- 源在本仓库 `skills/windchill-modeling/`（`SKILL.md`、`references/`、`scripts/wind_modeling.py`），
+  拷贝整个目录到 `~/.agents/skills/windchill-modeling/` 即安装；或
+  `python scripts/wind_modeling.py skill install`（默认只装 agents；`--project` 装到当前项目）。
+- CLI 脚本名仍为 `wind_modeling.py`（包/命令别名不变）；平台地址与 `~/.wind-modeling` 配置路径不变。
 - 遇到说明过时、命令不对、护栏不合理：**改仓库里的源文件**，然后重新安装。
 - 不确定命令怎么用时先跑 `wind_modeling <命令> --help`，以 help 输出为准。

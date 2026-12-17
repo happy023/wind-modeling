@@ -40,7 +40,7 @@ __version__ = "0.1.0"
 
 DEFAULT_URL = "https://wind-modeling.okcode.cn"
 API_PREFIX = "/api/v1"
-USER_AGENT = f"wind-modeling-skill/{__version__}"
+USER_AGENT = f"windchill-modeling-skill/{__version__}"
 HTTP_TIMEOUT = 30.0
 DOWNLOAD_TIMEOUT = 300.0
 
@@ -56,11 +56,9 @@ SKIP_DIRS = frozenset({"target", "build", "node_modules"})
 SCAN_SKIP_DIRS = SKIP_DIRS | {"src_gen", "codebase", "db", "out", "dist"}
 _TMP_SUFFIXES = (".bak", ".orig", ".tmp")
 
-SKILL_NAME = "wind-modeling"
+SKILL_NAME = "windchill-modeling"
 _SKILL_TARGETS = {
     "agents": ".agents/skills",
-    "claude": ".claude/skills",
-    "cursor": ".cursor/skills",
 }
 
 URL_ENV = "WM_URL"
@@ -1406,7 +1404,7 @@ def cmd_skill_install(args: argparse.Namespace) -> int:
         raise HubError(
             "skill_missing",
             f"脚本不在 skill 目录里（上一级找不到 SKILL.md）: {source}",
-            hint="请从完整的 skill 目录运行，或重新拷贝 skills/wind-modeling/",
+            hint="请从完整的 skill 目录运行，或重新拷贝 skills/windchill-modeling/",
         )
     base = Path.cwd() if args.project else Path.home()
     installed: List[Dict[str, Any]] = []
@@ -1428,7 +1426,7 @@ def cmd_skill_install(args: argparse.Namespace) -> int:
             "skill": SKILL_NAME,
             "version": __version__,
             "installed": installed,
-            "next": "重启或新开会话让 agent 发现 skill；之后说「用 wind-modeling 拉模」即可",
+            "next": "重启或新开会话让 agent 发现 skill；之后说「用 windchill-modeling 拉模」即可",
         },
         pretty=_pretty(args),
     )

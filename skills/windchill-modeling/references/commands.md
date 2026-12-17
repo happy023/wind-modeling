@@ -99,9 +99,8 @@ wind_modeling download <任务id> --out <项目根> [--overwrite]
 ```bash
 wind_modeling config init --url http://hub:8080 --worker local-wc11
 wind_modeling config show
-wind_modeling skill install                              # → ~/.agents/skills/wind-modeling
-wind_modeling skill install --target claude --target cursor
-wind_modeling skill install --project                    # → ./.agents/skills/wind-modeling
+wind_modeling skill install                              # → ~/.agents/skills/windchill-modeling
+wind_modeling skill install --project                    # → ./.agents/skills/windchill-modeling
 ```
 
 `skill install` 整目录替换安装副本（源里删掉的文件不会残留）；目标目录被别的东西占着时拒绝并报
