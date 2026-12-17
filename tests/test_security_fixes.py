@@ -313,3 +313,60 @@ def test_collect_fails_when_required_artifact_missing(monkeypatch):
     )
     assert ok is False
     assert "ClassInfo.ser" in (err or "")
+
+
+def test_collect_allows_missing_sql_for_unpersistable_sibling(monkeypatch):
+    """Persistable 有建表 SQL、同包 Identity 没有时，collect 仍应成功。"""
+    from wind_modeling.engine import steps as engine_steps
+
+    class _FakeDownloader:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def download_from_relative(self, rel):
+            if rel.endswith("create_FooIdentity_Table.sql"):
+                return False, "远程文件不存在"
+            return True, "ok"
+
+    monkeypatch.setattr(engine_steps, "WindchillSFTPDownloader", _FakeDownloader)
+    ok, err = engine_steps.collect_files(
+        model_classes=["ext.app.Foo", "ext.app.FooIdentity"],
+        ssh_config={"hostname": "h", "username": "u", "password": "p", "port": 22, "timeout": 30},
+        modeling_config={"wt_home": "/wt", "local_base": ".", "local_root": "."},
+    )
+    assert ok is True
+    assert err is None
+
+
+def test_collect_fails_when_no_sql_at_all(monkeypatch):
+    from wind_modeling.engine import steps as engine_steps
+
+    class _FakeDownloader:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def download_from_relative(self, rel):
+            if "create_" in rel and rel.endswith("_Table.sql"):
+                return False, "远程文件不存在"
+            return True, "ok"
+
+    monkeypatch.setattr(engine_steps, "WindchillSFTPDownloader", _FakeDownloader)
+    ok, err = engine_steps.collect_files(
+        model_classes=["ext.app.FooIdentity"],
+        ssh_config={"hostname": "h", "username": "u", "password": "p", "port": 22, "timeout": 30},
+        modeling_config={"wt_home": "/wt", "local_base": ".", "local_root": "."},
+    )
+    assert ok is False
+    assert "create_" in (err or "")

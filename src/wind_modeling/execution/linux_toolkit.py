@@ -68,20 +68,36 @@ def build(root, files, encoding="utf-8"):
                 subprocess.run([*sandbox, "bash", wt / "ant/bin/ant", "-f", "bin/tools.xml", target, prop,
                                 f"-Dclass.encoding={ant_enc}"],
                                cwd=wt, env=env, check=True)
+            # SQL 仅 Persistable 才有；Identity / TypeInfo / TypeInterface 等没有建表脚本
+            got_sql = False
             for src in sources:
                 cls = src.stem
-                paths = [wt / folder / rel / name for folder, name in [
+                required = [wt / folder / rel / name for folder, name in [
                     ("src", src.name), ("src_gen", f"_{cls}.java"), ("codebase", f"{cls}.class"),
-                    ("codebase", f"_{cls}.class"), ("codebase", f"{cls}.ClassInfo.ser"),
-                    ("db/sql3", f"create_{cls}_Table.sql")]]
+                    ("codebase", f"_{cls}.class"), ("codebase", f"{cls}.ClassInfo.ser")]]
+                optional = [wt / "db/sql3" / rel / f"create_{cls}_Table.sql"]
                 for pattern in [f"*{cls}*.sql", "Make_pkg_*", "Drop_pkg_*"]:
-                    paths.extend((wt / "db/sql3" / rel).glob(pattern))
-                for path in paths:
+                    optional.extend((wt / "db/sql3" / rel).glob(pattern))
+                for path in required:
                     if path.resolve() != path or not path.is_file():
                         raise ValueError(f"Invalid generated file: {path}")
                     dest = out / path.relative_to(wt)
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(path, dest)
+                seen: set[Path] = set()
+                for path in optional:
+                    if not path.is_file() or path in seen:
+                        continue
+                    seen.add(path)
+                    if path.resolve() != path:
+                        raise ValueError(f"Invalid generated file: {path}")
+                    dest = out / path.relative_to(wt)
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(path, dest)
+                    if path.name.startswith("create_") and path.name.endswith(".sql"):
+                        got_sql = True
+            if not got_sql:
+                raise ValueError("No create_*_Table.sql generated for package")
         if (root / "dist").exists():
             shutil.rmtree(root / "dist")
         out.rename(root / "dist")

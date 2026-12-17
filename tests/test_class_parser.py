@@ -4,11 +4,26 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from wind_modeling.services.class_parser import extract_model_classes, scan_java_files
+from wind_modeling.services.class_parser import (
+    extract_model_classes,
+    get_java_class_full_path,
+    scan_java_files,
+)
 
 GOOD = """package ext.app.process.model;
 
 public class BOPTableConfig {
+}
+"""
+
+# 常见版权头：旧逻辑只跳过以 /* 开头的行，中间 * 行会提前 break，丢 package
+BLOCK_COMMENT_HEADER = """/*
+ * Copyright (c) 2022 , Example All Rights Reserved.
+ */
+
+package ext.sany.plm.techOrder.model;
+
+public class TechNoticeOrder {
 }
 """
 
@@ -34,6 +49,16 @@ def test_extracts_qualified_names(tmp_path: Path) -> None:
         "ext.app.process.model.BOPColumnConfig",
         "ext.app.process.model.BOPTableConfig",
     ]
+    assert warnings == []
+
+
+def test_block_comment_header_still_finds_package(tmp_path: Path) -> None:
+    path = _write(tmp_path, "TechNoticeOrder.java", BLOCK_COMMENT_HEADER)
+    assert get_java_class_full_path(str(path)) == (
+        "ext.sany.plm.techOrder.model.TechNoticeOrder"
+    )
+    classes, warnings = extract_model_classes(tmp_path)
+    assert classes == ["ext.sany.plm.techOrder.model.TechNoticeOrder"]
     assert warnings == []
 
 

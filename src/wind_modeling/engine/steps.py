@@ -495,12 +495,13 @@ RESULT_TEMPLATES = (
     "db/sql3/{package_path}/Drop_pkg_model_Index.sql",
 )
 
-#: 关键产物：任一下载失败即判 collect 失败（杜绝「零产物假成功」，
-#: 与本机后端 _validate_dist 的校验对齐）
+#: 关键产物：ClassInfo.ser 每个模型类都要有。
+#: 建表 SQL 只对 Persistable 生成，UnPersistable / ObjectMappable 没有 ——
+#: 整次任务至少收到一份 create_*_Table.sql（见 collect_files），与 _validate_dist 对齐。
 REQUIRED_TEMPLATES = (
     "codebase/{package_path}/{class_name}.ClassInfo.ser",
-    "db/sql3/{package_path}/create_{class_name}_Table.sql",
 )
+_SQL_TABLE_TEMPLATE = "db/sql3/{package_path}/create_{class_name}_Table.sql"
 
 
 def prepare_file_rel_paths(model_classes: List[str]) -> list[str]:
@@ -615,6 +616,7 @@ def collect_files(
         known_hosts=str(ssh.get("known_hosts") or ""),
     ) as downloader:
         missing_required: list[str] = []
+        got_sql = False
         for model_class in classes:
             package_path, class_name = model_class.replace(".", "/").rsplit("/", 1)
             for template in RESULT_TEMPLATES:
@@ -622,12 +624,16 @@ def collect_files(
                 success, result = downloader.download_from_relative(remote_file)
                 if success:
                     log(f"下载 {remote_file}: 成功 - {result}", "success")
+                    if template == _SQL_TABLE_TEMPLATE:
+                        got_sql = True
                 else:
                     log(f"下载 {remote_file}: 失败 - {result}", "warning")
                     if template in REQUIRED_TEMPLATES:
                         missing_required.append(remote_file)
         if missing_required:
             return False, "关键产物下载失败: " + ", ".join(missing_required[:5])
+        if not got_sql:
+            return False, "关键产物下载失败: 缺少 create_*_Table.sql"
         return True, None
 
 
