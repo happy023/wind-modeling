@@ -10,7 +10,7 @@ import {
 } from "./router.js";
 import { Pulse } from "./ws.js";
 import { toast, showContactDialog } from "./ui.js";
-import { initPrefs, t, getLocale, setLocale } from "./prefs.js";
+import { initPrefs, t, getLocale, setLocale, getTheme, setTheme } from "./prefs.js";
 import { renderWorkbench } from "./pages/workbench.js";
 import { renderJobs } from "./pages/jobs.js";
 import { renderJobDetail } from "./pages/jobDetail.js";
@@ -72,6 +72,13 @@ async function boot() {
     });
   }
 
+  function applyThemeSwitch() {
+    const theme = getTheme();
+    document.querySelectorAll("#theme-switch .lang-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.theme === theme);
+    });
+  }
+
   function applyNavI18n() {
     document.querySelectorAll("[data-i18n]").forEach((node) => {
       const key = node.getAttribute("data-i18n");
@@ -88,6 +95,7 @@ async function boot() {
     authLogin.textContent = t("login");
     authLogout.textContent = t("logout");
     applyLangSwitch();
+    applyThemeSwitch();
   }
 
   function applyAuthChrome() {
@@ -209,6 +217,13 @@ async function boot() {
     }
   }
 
+  document.getElementById("theme-switch")?.addEventListener("click", (event) => {
+    const btn = event.target.closest(".lang-btn");
+    if (!btn?.dataset.theme) return;
+    if (btn.dataset.theme === getTheme()) return;
+    setTheme(btn.dataset.theme);
+    applyThemeSwitch();
+  });
   document.getElementById("lang-switch")?.addEventListener("click", (event) => {
     const btn = event.target.closest(".lang-btn");
     if (!btn) return;
@@ -244,6 +259,7 @@ async function boot() {
   document.addEventListener("wm-auth", async () => {
     await loadAuth();
   });
+  document.addEventListener("wm-prefs", () => applyThemeSwitch());
 
   applyNavI18n();
 
