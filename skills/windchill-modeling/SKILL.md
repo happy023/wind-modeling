@@ -99,3 +99,9 @@ stderr 里 `error.hint` 是给 agent 的下一步建议，先读它。
 - CLI 脚本名仍为 `wind_modeling.py`（包/命令别名不变）；平台地址与 `~/.wind-modeling` 配置路径不变。
 - 遇到说明过时、命令不对、护栏不合理：**改仓库里的源文件**，然后重新安装。
 - 不确定命令怎么用时先跑 `wind_modeling <命令> --help`，以 help 输出为准。
+
+## 本地 Java 模型
+
+在项目根运行 wc model list 或 servers。detail、preview、confirm、apply-artifacts 子命令使用 --input 请求.json 或 --input - 从标准输入读取 JSON。
+先 preview，再经用户确认后用 confirm 写入。例如 {"mode":"existing","fqcn":"ext.demo.model.Part","additions":[{"name":"note","type":"string","length":100}],"run_remote":false}。
+新建时使用 mode=new、package 和 class_name。需要远程建模时必须指定 server_id 且 run_remote=true。产物先暂存，展示清单并经用户确认后才用 apply-artifacts，传入返回的 dist_dir、overlay_root 和选定的 tops。

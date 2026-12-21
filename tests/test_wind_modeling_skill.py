@@ -1,4 +1,4 @@
-"""wind-modeling skill 的零依赖 CLI（``skills/wind-modeling/scripts/wind_modeling.py``）。
+"""wind-modeling skill 的零依赖 CLI（``skills/windchill-modeling/scripts/wind_modeling.py``）。
 
 三类测试：
 - 单测：假传输层，覆盖退出码、轮询、日志截尾、下载与覆盖保护、扫描识别、安装；
@@ -15,6 +15,7 @@ import importlib.util
 import io
 import json
 import re
+import os
 import sys
 import urllib.parse
 import zipfile
@@ -26,7 +27,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL_DIR = ROOT / "skills" / "wind-modeling"
+SKILL_DIR = ROOT / "skills" / "windchill-modeling"
 SCRIPT = SKILL_DIR / "scripts" / "wind_modeling.py"
 
 
@@ -227,14 +228,15 @@ def test_skill_md_contract() -> None:
     text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
     assert text.startswith("---\n"), "SKILL.md 必须以 frontmatter 开头"
     front = text.split("---\n", 2)[1]
-    assert "name: wind-modeling" in front
+    assert "name: windchill-modeling" in front
     description = next(line for line in front.splitlines() if "description:" in line)
     assert len(description) <= 1024
     for needle in ("拉模", "建模平台", "wind-modeling"):
         assert needle in text, f"SKILL.md 缺少触发词 {needle}"
     assert "scripts/wind_modeling.py" in text, "必须告诉 agent 脚本在哪"
     assert "windchill-ext" in front and "windchill-cli" in front, "complements 须指向另两个 skill"
-    assert "wc model" not in text, "建模一律走本 skill，不应再引导到 wc model"
+    local = text.split("## 本地 Java 模型", 1)[1]
+    assert "wc model list" in local and "apply-artifacts" in local
     flow = text.split("## 标准流程", 1)[1].split("\n## ", 1)[0]
     assert "scan" not in flow, "识别模型源码是独立命令，不应出现在建模流程里"
     assert len(text.splitlines()) < 500
@@ -737,12 +739,12 @@ def test_skill_install_targets(cli: ModuleType, capsys, home: Path, tmp_path_fac
     original_home = Path.home
     Path.home = staticmethod(lambda: fake_home)  # type: ignore[assignment]
     try:
-        code, out, err, _ = run(cli, capsys, ["skill", "install", "--target", "claude", "--target", "cursor"])
+        code, out, err, _ = run(cli, capsys, ["skill", "install", "--target", "agents"])
     finally:
         Path.home = original_home  # type: ignore[assignment]
     assert code == 0, err
-    assert [item["target"] for item in out["installed"]] == ["claude", "cursor"]
-    installed = fake_home / ".claude" / "skills" / "wind-modeling"
+    assert [item["target"] for item in out["installed"]] == ["agents"]
+    installed = fake_home / ".agents" / "skills" / "windchill-modeling"
     assert (installed / "SKILL.md").read_bytes() == (SKILL_DIR / "SKILL.md").read_bytes()
     assert (installed / "references" / "commands.md").is_file()
     assert (installed / "scripts" / "wind_modeling.py").is_file()
@@ -750,18 +752,23 @@ def test_skill_install_targets(cli: ModuleType, capsys, home: Path, tmp_path_fac
     # 项目级安装 + 重复安装整目录替换（源里删掉的文件不会残留）
     code, out, err, _ = run(cli, capsys, ["skill", "install", "--project"])
     assert code == 0, err
-    project_copy = home / ".agents" / "skills" / "wind-modeling"
+    project_copy = home / ".agents" / "skills" / "windchill-modeling"
     (project_copy / "stale.md").write_text("stale", encoding="utf-8")
     code, out, err, _ = run(cli, capsys, ["skill", "install", "--project"])
     assert code == 0 and out["installed"][0]["updated"] is True
     assert not (project_copy / "stale.md").exists()
 
     # 目标目录被别的东西占着：不覆盖
-    (home / ".cursor" / "skills" / "wind-modeling").mkdir(parents=True)
-    (home / ".cursor" / "skills" / "wind-modeling" / "keep.txt").write_text("keep", encoding="utf-8")
-    code, _, err, _ = run(cli, capsys, ["skill", "install", "--project", "--target", "cursor"])
+    (home / "occupied" / ".agents" / "skills" / "windchill-modeling").mkdir(parents=True)
+    (home / "occupied" / ".agents" / "skills" / "windchill-modeling" / "keep.txt").write_text("keep", encoding="utf-8")
+    old = Path.cwd()
+    try:
+        os.chdir(home / "occupied")
+        code, _, err, _ = run(cli, capsys, ["skill", "install", "--project", "--target", "agents"])
+    finally:
+        os.chdir(old)
     assert code == 1 and err["error"]["code"] == "skill_conflict"
-    assert (home / ".cursor" / "skills" / "wind-modeling" / "keep.txt").exists()
+    assert (home / "occupied" / ".agents" / "skills" / "windchill-modeling" / "keep.txt").exists()
 
 
 def test_skill_install_leaves_no_pycache_behind(cli: ModuleType) -> None:
