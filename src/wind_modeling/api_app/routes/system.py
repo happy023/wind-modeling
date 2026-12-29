@@ -121,6 +121,5 @@ def stats(ctx: AppContext = Depends(get_ctx)) -> dict:
         "active": active,
         "by_version": by_version,
         "dropped_logs": ctx.logbus.dropped,
-        "retention": ctx.retention.stats(),
         "health": ctx.health.stats(),
     }

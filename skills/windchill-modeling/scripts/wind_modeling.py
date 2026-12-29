@@ -99,7 +99,7 @@ _HINTS = {
     "encoding_mismatch": "所有源码须统一为 UTF-8 或统一为 GBK，不能混传",
     "job_not_found": "任务不存在，或属于登录用户（游客看不到）；wind_modeling jobs --all 查看游客池",
     "job_state_error": "任务当前状态不允许该操作；wind_modeling get <id> 查看状态",
-    "no_results": "任务还没有可下载的产物（未成功，或已被保留策略清理）",
+    "no_results": "任务还没有可下载的产物（未成功或文件不存在）",
     "rate_limited": "操作过于频繁，稍后再试",
 }
 

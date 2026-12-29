@@ -188,7 +188,6 @@ wind-modeling prepare|upload|generate|collect -s lab-wc11
 | `WIND_MODELING_JOB_TIMEOUT_SECONDS` | `7200` | 单任务最长执行时间 |
 | `WIND_MODELING_JOB_MAX_ATTEMPTS` | `0` | 失联等故障的最大重排次数，**0 = 不限** |
 | `WIND_MODELING_MAX_UPLOAD_FILES` / `_BYTES` | `50` / `32MB` | 上传限制 |
-| `WIND_MODELING_RESULT_RETENTION_DAYS` | `7` | 产物保留天数（0 = 不清理） |
 | `WIND_MODELING_ROOT_PATH` | 空 | 反向代理子路径，如 `/modeling` |
 
 ---
@@ -233,7 +232,7 @@ print(run_pipeline(session))
 
 ```bash
 pip install -e ".[server,dev]"
-pytest -q                 # 全部用例：领域 / 持久化 / 调度 / 执行 / API / Agent / 保留策略
+pytest -q                 # 全部用例：领域 / 持久化 / 调度 / 执行 / API / Agent
 pytest tests/test_scheduler.py -q
 ```
 

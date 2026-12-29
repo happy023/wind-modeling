@@ -181,7 +181,6 @@ All settings accept env vars (prefix `WIND_MODELING_`) or `.env`:
 | `WIND_MODELING_JOB_TIMEOUT_SECONDS` | `7200` | Max job runtime |
 | `WIND_MODELING_JOB_MAX_ATTEMPTS` | `0` | Max requeues on disconnect etc.; **0 = unlimited** |
 | `WIND_MODELING_MAX_UPLOAD_FILES` / `_BYTES` | `50` / `32MB` | Upload limits |
-| `WIND_MODELING_RESULT_RETENTION_DAYS` | `7` | Artifact retention days (0 = never clean) |
 | `WIND_MODELING_ROOT_PATH` | empty | Reverse-proxy subpath, e.g. `/modeling` |
 
 ---
@@ -226,7 +225,7 @@ Engine lives in `wind_modeling.engine` (`steps` four-step pipeline / `pipeline` 
 
 ```bash
 pip install -e ".[server,dev]"
-pytest -q                 # domain / persistence / scheduler / execution / API / Agent / retention
+pytest -q                 # domain / persistence / scheduler / execution / API / Agent
 pytest tests/test_scheduler.py -q
 ```
 
@@ -252,7 +251,7 @@ src/wind_modeling/
   db/            SQLAlchemy models, sessions, migrations, repos
   execution/     Orchestration: runner / ssh_backend / local_backend / protocol / logbus
   scheduler/     Queue / dispatch / patrol / lost-job transfer (sole writer of job state)
-  services/      Jobs / workers / pairing codes / class parse / upload / retention
+  services/      Jobs / workers / pairing codes / class parse / upload
   worker_agent/  Agent: gateway (Hub) / runtime / cli (Agent side)
   api_app/       FastAPI routes (thin)
   static/        Frontend (no-build ES modules, shipped in the package)

@@ -12,7 +12,7 @@
 | **P2 调度与执行** | 排队、并行、巡检、失联转移；SSH 直连执行 | ✅ 完成 | `scheduler/`、`execution/`（runner/logbus/ssh_backend） |
 | **P3 API + SPA** | `/api/v1` 全量接口、旧接口兼容层、5 页前端 | ✅ 完成 | `api_app/`、`static/`、`cli.py` |
 | **P4 Agent 接入** | 协议、网关、Agent 运行时、配对、脚本、UI 接入面板 | ✅ 完成 | `execution/protocol.py`、`worker_agent/`、`worker/` |
-| **P5 加固** | 产物 TTL 清理、文档、后期安全规划 | ✅ 完成 | `services/retention.py`、`README`、`docs/` |
+| **P5 加固** | 文档、后期安全规划 | ✅ 完成 | `README`、`docs/` |
 
 合计新增约 **46 个 Python 模块 / 118 个测试用例**，前端资源 103KB（无构建步骤）。
 
@@ -77,7 +77,7 @@
 
 | 验收标准 | 结果 |
 |---|---|
-| 过期产物自动清理（目录 + 数据库记录） | ✅ `test_retention.py` 5 例 |
+| 过期产物自动清理（目录 + 数据库记录） | 已移除，仅允许管理员手动删除已结束任务 |
 | 排队/执行中任务不被清理 | ✅ `test_running_and_queued_jobs_are_kept` |
 | 部署、换库、备份、容量、故障排查成文 | ✅ `docs/DEPLOY.md` |
 
@@ -97,7 +97,7 @@
 | `test_class_parser.py` | 6 | 类名解析与非法文件跳过 |
 | `test_api.py` | 21 | HTTP 契约、WS 日志与补发、旧接口兼容 |
 | `test_agent.py` | 15 | 配对、密钥重连、往返、取消、掉线、签名、串台防护 |
-| `test_retention.py` | 5 | 产物清理 |
+| `test_retention.py` | 1 | 历史任务保留 |
 | **合计** | **118** | `pytest` 约 12s |
 
 ---

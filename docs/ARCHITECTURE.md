@@ -13,7 +13,7 @@ src/wind_modeling/
   db/            SQLAlchemy 模型、会话、迁移、仓储
   execution/     执行后端：protocol(Agent 协议) / runner(四步) / ssh_backend / logbus
   scheduler/     排队与派发状态机（唯一有权修改任务执行状态的地方）
-  services/      业务用例：job_service / worker_registry / pairing / class_parser / retention
+  services/      业务用例：job_service / worker_registry / pairing / class_parser
   worker_agent/  Agent 接入：gateway(Hub 侧) + runtime(Agent 侧)
   api_app/       FastAPI 应用与路由（薄：只做参数校验与序列化）
 ```

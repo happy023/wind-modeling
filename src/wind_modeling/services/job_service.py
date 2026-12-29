@@ -6,7 +6,9 @@
 
 from __future__ import annotations
 
+import logging
 import math
+import shutil
 from pathlib import Path
 from typing import Iterable, Optional, Sequence
 
@@ -128,32 +130,25 @@ class JobService:
     def delete_terminal(self, job_id: str, *, settings) -> dict:
         """硬删终态任务（DB + 磁盘）；调用方须已校验 admin。
 
-        顺序：**先删行（写事务内复查终态）再删文件**。文件删不掉时记录已删、
-        残留目录由保留策略的孤儿清扫兜底——不再出现「报错了但上传件已没了」
-        的半删除态（那会让重试必失败）。
+        在写事务内复查终态，提交后再删除文件。失败时提示管理员手动处理。
         """
-        from .retention import RetentionService
-
-        retention = RetentionService(self._db, settings)
         with self._db.write_session() as session:
             row = self.jobs.get(session, job_id)
             if row is None:
                 raise JobNotFound(job_id)
             if row.status not in {s.value for s in TERMINAL_STATUSES}:
                 raise JobStateError("只能删除已结束的任务，请先取消")
-            retention._delete_rows(session, job_id)  # noqa: SLF001
-        freed = retention._remove_files(job_id)  # noqa: SLF001
+            _delete_rows(session, job_id)
+        freed = _remove_files(settings, job_id)
         if freed is None:
-            import logging
-
             logging.getLogger("wind_modeling.jobs").warning(
-                "任务 %s 记录已删，文件清理失败（可能被占用），留待孤儿清扫", job_id
+                "任务 %s 记录已删，文件清理失败（可能被占用），请手动处理", job_id
             )
             return {
                 "ok": True,
                 "job_id": job_id,
                 "freed_bytes": 0,
-                "warning": "文件清理失败（可能被占用），将由保留策略兜底清扫",
+                "warning": "文件清理失败（可能被占用），请手动处理",
             }
         return {"ok": True, "job_id": job_id, "freed_bytes": freed}
 
@@ -247,3 +242,40 @@ class JobService:
             if not ok:
                 raise JobStateError("任务状态已变化，请刷新后重试")
         return self.get(job_id)
+
+
+def _remove_files(settings, job_id: str) -> Optional[int]:
+    """删除上传件与结果目录，返回释放字节数；任一目录删不掉返回 ``None``。"""
+    total = 0
+    for directory in (
+        settings.job_upload_dir(job_id),
+        settings.job_result_dir(job_id),
+    ):
+        if not directory.exists():
+            continue
+        total += _dir_size(directory)
+        try:
+            shutil.rmtree(directory)
+        except OSError as exc:
+            logging.getLogger(__name__).warning("清理目录失败 %s: %s", directory, exc)
+            return None
+    return total
+
+
+def _delete_rows(session, job_id: str) -> None:
+    from ..db.models import JobFileRow, JobLogRow, JobEventRow, JobRow
+
+    for model in (JobFileRow, JobLogRow, JobEventRow):
+        session.query(model).filter(model.job_id == job_id).delete()
+    session.query(JobRow).filter(JobRow.id == job_id).delete()
+
+
+def _dir_size(path: Path) -> int:
+    total = 0
+    for item in path.rglob("*"):
+        try:
+            if item.is_file():
+                total += item.stat().st_size
+        except OSError:
+            continue
+    return total

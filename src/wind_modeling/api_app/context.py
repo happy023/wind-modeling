@@ -17,7 +17,6 @@ from ..services.cleanup_service import CleanupService
 from ..services.pairing_service import PairingService
 from ..services.health import WorkerHealthProbe
 from ..services.rate_limit import RateLimiter
-from ..services.retention import RetentionService
 from ..settings import Settings, get_settings
 from ..worker_agent.gateway import AgentGateway
 
@@ -34,7 +33,6 @@ class AppContext:
     scheduler: Scheduler
     pairing: PairingService
     auth: AuthService
-    retention: RetentionService
     health: WorkerHealthProbe
     cleanup: CleanupService
     backends: dict = field(default_factory=dict)
@@ -42,7 +40,6 @@ class AppContext:
     # 应用级限流器（每个 app 实例独立，测试间天然隔离）
     login_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(10, 300))
     register_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(5, 3600))
-    _janitor: Optional[asyncio.Task] = None
     _prober: Optional[asyncio.Task] = None
 
     # ---- 生命周期 ---------------------------------------------------
@@ -58,17 +55,14 @@ class AppContext:
     async def start_background(self) -> None:
         await self.logbus.start()
         await self.scheduler.start()
-        self._janitor = asyncio.create_task(self._janitor_loop(), name="wm-janitor")
         self._prober = asyncio.create_task(self._prober_loop(), name="wm-health")
 
     async def shutdown(self) -> None:
-        for name in ("_janitor", "_prober"):
-            task = getattr(self, name)
-            setattr(self, name, None)
-            if task is not None:
-                task.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await task
+        if self._prober is not None:
+            self._prober.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._prober
+            self._prober = None
         await self.scheduler.stop()
         await self.logbus.stop()
         self.db.dispose()
@@ -81,15 +75,6 @@ class AppContext:
             except Exception as exc:  # 探测失败不该影响服务
                 logging.getLogger("wind_modeling").warning("建模机探测失败: %s", exc)
             await asyncio.sleep(self.health.interval)
-
-    async def _janitor_loop(self, interval: float = 3600.0) -> None:
-        """每小时清理一次过期产物。"""
-        while True:
-            await asyncio.sleep(interval)
-            try:
-                await asyncio.to_thread(self.retention.run_once)
-            except Exception as exc:  # 清理失败不该影响服务
-                logging.getLogger("wind_modeling").warning("产物清理失败: %s", exc)
 
 
 def build_context(
@@ -146,7 +131,6 @@ def build_context(
         scheduler=the_scheduler,
         pairing=PairingService(database),
         auth=AuthService(database, settings),
-        retention=RetentionService(database, settings),
         health=WorkerHealthProbe(database, registry),
         cleanup=CleanupService(database, registry=registry, gateway=gateway),
         backends=backends,

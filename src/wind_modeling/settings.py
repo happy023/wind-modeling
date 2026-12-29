@@ -114,7 +114,6 @@ class Settings(BaseSettings):
     max_upload_files: int = Field(default=50)
     max_upload_bytes: int = Field(default=32 * 1024 * 1024, description="单文件上限")
     max_job_bytes: int = Field(default=64 * 1024 * 1024, description="单任务上传总量上限")
-    result_retention_days: int = Field(default=7, description="上传件与结果保留天数，0 表示不清理")
     allow_directory_upload: bool = Field(default=True)
 
     # ---- 日志 -------------------------------------------------------
@@ -226,7 +225,6 @@ class Settings(BaseSettings):
                 "max_job_bytes": self.max_job_bytes,
                 "allow_directory_upload": self.allow_directory_upload,
             },
-            "retention_days": self.result_retention_days,
         }
 
 

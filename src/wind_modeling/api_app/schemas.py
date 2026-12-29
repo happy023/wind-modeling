@@ -112,7 +112,6 @@ class SystemInfoOut(_Base):
     servers_file: Optional[str] = None
     scheduler: dict = Field(default_factory=dict)
     limits: dict = Field(default_factory=dict)
-    retention_days: int = 0
 
 
 class ContactOut(_Base):
@@ -151,7 +150,6 @@ class StatsOut(_Base):
     active: int = 0
     by_version: dict = Field(default_factory=dict)
     dropped_logs: int = 0
-    retention: dict = Field(default_factory=dict)
     health: dict = Field(default_factory=dict)
 
 
