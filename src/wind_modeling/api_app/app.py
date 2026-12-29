@@ -156,12 +156,6 @@ def create_app(
         """独立产品首页（与控制台分离）。"""
         return _html("landing.html")
 
-    @app.get("/docs", include_in_schema=False)
-    @app.get("/docs/", include_in_schema=False)
-    async def product_docs():
-        """产品文档站（左导航 + 正文）。"""
-        return _html("guide.html")
-
     @app.get("/app", include_in_schema=False)
     @app.get("/app/", include_in_schema=False)
     async def console():

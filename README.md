@@ -84,7 +84,7 @@ cp modeling.servers.example.yaml modeling.servers.yaml
 wind-modeling-server                      # 默认 0.0.0.0:8080
 ```
 
-浏览器打开 <http://localhost:8080> 即可。API 文档在 `/docs`。
+浏览器打开 <http://localhost:8080> 即可。管理员可访问 `/api/docs` 查看 API 文档。
 
 ---
 

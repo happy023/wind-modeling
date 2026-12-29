@@ -183,8 +183,11 @@ def test_client_priority_ignored(client: TestClient) -> None:
 
 
 def test_openapi_docs_admin_only(client: TestClient) -> None:
-    """Swagger 在 /api/docs，仅管理员；产品文档 /docs 对公众开放。"""
-    assert client.get("/docs").status_code == 200
+    """Swagger 在 /api/docs，仅管理员；已移除公开文档和静态资源。"""
+    for path in ("/docs", "/docs/", "/static/guide.html", "/static/css/guide.css"):
+        assert client.get(path).status_code == 404
+    for path in ("/", "/app/"):
+        assert 'href="/docs"' not in client.get(path).text
     assert client.get("/api/docs").status_code == 403
     assert client.get("/api/openapi.json").status_code == 403
     assert client.get("/api/redoc").status_code == 403

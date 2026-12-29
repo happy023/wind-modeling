@@ -29,10 +29,8 @@ def test_static_assets_exist() -> None:
     for relative in (
         "index.html",
         "landing.html",
-        "guide.html",
         "css/app.css",
         "css/landing.css",
-        "css/guide.css",
         "js/main.js",
     ):
         assert (STATIC_DIR / relative).is_file(), f"缺少 {relative}"
