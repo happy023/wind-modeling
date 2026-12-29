@@ -99,6 +99,8 @@ function selectableWorkers() {
 }
 
 export function renderWorkbench(container) {
+    let disposed = false;
+    let requestedWorker = new URLSearchParams(location.hash.split('?')[1]).get('worker');
     const files = [];
     let submitting = false;
     let offlineHint = '';
@@ -345,8 +347,10 @@ export function renderWorkbench(container) {
     async function refreshStats() {
         try {
             const stats = await api.stats();
+            if (disposed) return;
             store.stats = stats;
             store.workers = stats.worker_list || [];
+            if (requestedWorker) syncMachineSelect(true);
             statQueue.set(stats.queue_depth || 0);
             statRunning.set(stats.active || 0);
             statDone.set(stats.jobs?.succeeded || 0);
@@ -464,13 +468,23 @@ export function renderWorkbench(container) {
         );
     }
 
-    function syncMachineSelect() {
+    function syncMachineSelect(loaded = false) {
+        // 首页指定机器时等待最新列表，避免先选中历史偏好。
+        if (requestedWorker && !loaded) {
+            applyWorkerSelection('');
+            updateSubmitEnabled();
+            return;
+        }
         const list = selectableWorkers().slice().sort((a, b) => {
             const byStatus = rankWorkerForSelect(a) - rankWorkerForSelect(b);
             if (byStatus !== 0) return byStatus;
             return workerOptionLabel(a).localeCompare(workerOptionLabel(b), getLocale());
         });
-        const previous = machineSelect.value || store.workerId || loadMachinePref();
+        const previous = requestedWorker || machineSelect.value || store.workerId || loadMachinePref();
+        if (requestedWorker) {
+            requestedWorker = null;
+            history.replaceState(null, '', '#/workbench');
+        }
         clear(machineSelect);
         machineSelect.append(el('option', { value: '', text: t('wb_select_machine') }));
         list.forEach((worker) => {
@@ -536,6 +550,7 @@ export function renderWorkbench(container) {
     document.addEventListener('wm-machines', onMachines);
     const timer = setInterval(refreshStats, 3000);
     return () => {
+        disposed = true;
         clearInterval(timer);
         document.removeEventListener('wm-machines', onMachines);
     };
