@@ -164,7 +164,7 @@ jdk*.tar.gz
 jdk*.exe
 jdk*.msi
 
-# Windchill 12.1 离线建模输出与临时目录
-/vm/windchill-model-toolkit-12/output/
-/vm/windchill-model-toolkit-12/output-*/
-/vm/windchill-model-toolkit-12/work-*/
+# Windchill 离线建模输出与临时目录
+/vm/windchill-model-toolkit-*/output/
+/vm/windchill-model-toolkit-*/output-*/
+/vm/windchill-model-toolkit-*/work-*/
