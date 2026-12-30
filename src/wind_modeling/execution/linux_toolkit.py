@@ -41,7 +41,11 @@ def build(root, files, encoding="utf-8"):
         jdk = root / "jdk1.8"
         env = dict(HOME="/tmp", LANG="C.UTF-8", JAVA_HOME=str(jdk), WT_HOME=str(wt), wt_home=str(wt),
                    PATH=str(jdk / "bin") + ":" + "/usr/bin:/bin")
+        # Log4j calls InetAddress.getLocalHost(). Keep DNS and host identity outside the sandbox.
+        hosts = Path(tmp) / "hosts"
+        hosts.write_text("127.0.0.1 localhost\n", encoding="ascii")
         sandbox = ["bwrap", "--unshare-all", "--die-with-parent", "--cap-drop", "ALL",
+                   "--hostname", "localhost", "--ro-bind", str(hosts), "/etc/hosts",
                    "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin",
                    "--symlink", "usr/lib64", "/lib64", "--symlink", "usr/lib", "/lib",
                    "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
