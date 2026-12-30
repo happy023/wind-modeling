@@ -154,3 +154,17 @@ modeling.servers.yaml
 
 # 离线 CLI 本地路径配置（复制自 modeling.cli.example.yaml）
 modeling.cli.yaml
+
+# JDK 安装目录和安装包保存在仓库外
+jdk/
+jdk-*/
+jdk[0-9]*/
+jdk*.zip
+jdk*.tar.gz
+jdk*.exe
+jdk*.msi
+
+# Windchill 12.1 离线建模输出与临时目录
+/vm/windchill-model-toolkit-12/output/
+/vm/windchill-model-toolkit-12/output-*/
+/vm/windchill-model-toolkit-12/work-*/

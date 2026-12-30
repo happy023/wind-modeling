@@ -4,6 +4,8 @@
 
 把「拉 Windchill 模型」这件事变成一个**多版本可选、多人并发、排队有序、过程可见**的在线服务。
 
+[Windchill 12.1 独立离线工具包](vm/windchill-model-toolkit-12/README.md#jdk-版本) 的 JDK 由使用者在仓库外安装。推荐 Oracle JDK 11.0.19+9-LTS-224（Windows x64），与虚拟机版本一致。下文旧版建模机的捆绑 JDK 要求不适用于此工具包。
+
 - **主推：离线建模机（`kind: local`）**：Hub 本机直接调离线工具包（无需虚拟机 / SSH / Agent），上传 `.java` → 生成 class / ClassInfo / SQL，过程与结果全在任务详情页可见
 - **多版本建模机**：提交任务时**必须指定**建模机（及对应 Windchill 版本），调度器只派给该节点；忙碌或离线则等待，不改派其它机
 - **排队而非拒绝**：Windchill 本身不支持并发，同一台机器的任务自动排队；有第二台在线机器就并行跑
