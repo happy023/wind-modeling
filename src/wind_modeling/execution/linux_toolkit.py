@@ -1,4 +1,5 @@
 """Run WC11 Ant targets in a private work tree on Linux."""
+import os
 import re
 import shutil
 import signal
@@ -32,7 +33,7 @@ def build(root, files, encoding="utf-8", workspace=None):
         wt = Path(tmp) / "windchill"
         subprocess.run(["cp", "-a", "--reflink=auto", root / "windchill", wt], check=True)
         jdk = root / "jdk1.8"
-        env = dict(HOME="/tmp", LANG="C.UTF-8", JAVA_HOME=str(jdk), WT_HOME=str(wt), wt_home=str(wt),
+        env = dict(JAVA_TOOL_OPTIONS="-Xmx" + os.environ.get("WM_HEAP_MIB", "1024") + "m", HOME="/tmp", LANG="C.UTF-8", JAVA_HOME=str(jdk), WT_HOME=str(wt), wt_home=str(wt),
                    PATH=str(jdk / "bin") + ":" + "/usr/bin:/bin")
         # Log4j calls InetAddress.getLocalHost(). Keep DNS and host identity outside the sandbox.
         hosts = Path(tmp) / "hosts"

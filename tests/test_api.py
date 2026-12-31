@@ -70,6 +70,7 @@ class FakeBackend:
 @pytest.fixture()
 def app_ctx(tmp_path: Path) -> tuple[AppContext, FakeBackend]:
     settings = Settings(
+        security={"remote_access": "public", "guest": {"queued": 2}},  # 模拟公开 SSH 测试节点
         data_dir=tmp_path,
         database_url=f"sqlite+pysqlite:///{(tmp_path / 'wm.db').as_posix()}",
         servers_file=str(tmp_path / "missing-servers.yaml"),  # 显式不自动发现本机清单
@@ -392,3 +393,102 @@ def test_websocket_unknown_job_is_rejected(client: TestClient) -> None:
     with client.websocket_connect("/api/v1/ws?job_id=nope") as socket:
         message = socket.receive_json()
         assert message["type"] == "error"
+
+
+def test_guard_atomic_queue(client, app_ctx):
+    from concurrent.futures import ThreadPoolExecutor
+
+    ctx, _ = app_ctx
+    worker = _worker_id(client)
+    ctx.settings.security.guest.queued = 1
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        replies = list(pool.map(lambda _: _upload(client, preferred_worker_id=worker), range(4)))
+    assert sorted(r.status_code for r in replies) == [201, 429, 429, 429]
+    assert len(list(ctx.settings.uploads_dir.iterdir())) == 1
+    assert {r.json()["code"] for r in replies if r.status_code == 429} == {"owner_queue_full"}
+
+
+def test_guard_retry_quota_and_ip(client, app_ctx):
+    ctx, _ = app_ctx
+    policy = ctx.settings.security
+    policy.guest.day = 1
+    job = _upload(client).json()["id"]
+    client.post(f"/api/v1/jobs/{job}/cancel")
+    assert client.post(f"/api/v1/jobs/{job}/retry").status_code == 429
+    policy.ip_day = 1
+    client.cookies.clear()
+    assert _upload(client).status_code == 429
+    policy.ip_day = 2
+    assert _upload(client).status_code == 201
+
+
+@pytest.mark.parametrize("key,code", [("queue_total", "queue_full"), ("queue_worker", "worker_queue_full")])
+def test_guard_queue_capacity(client, app_ctx, key, code):
+    ctx, _ = app_ctx
+    setattr(ctx.settings.security, key, 1)
+    assert _upload(client).status_code == 201
+    assert _upload(client).json()["code"] == code
+
+
+def test_guard_access_and_disk(client, app_ctx):
+    ctx, _ = app_ctx
+    worker = _worker_id(client)
+    policy = ctx.settings.security
+    policy.worker_access[worker] = "user"
+    assert client.get("/api/v1/workers").json() == []
+    assert _upload(client, preferred_worker_id=worker).status_code == 403
+    policy.worker_access.clear()
+    policy.min_free_mib = 10**12
+    assert _upload(client).json()["code"] == "disk_full"
+    assert not list(ctx.settings.uploads_dir.iterdir())
+
+
+def test_guard_per_owner_dispatch(client, app_ctx):
+    from wind_modeling.db.models import WorkerRow
+
+    ctx, backend = app_ctx
+    worker = _worker_id(client)
+    with ctx.db.write_session() as session:
+        row = session.get(WorkerRow, worker)
+        row.kind = "local"
+        row.concurrency = 3
+    backend.scheduler = None  # 保持派发中，模拟尚未结束的任务
+    ctx.scheduler._backends["local"] = backend
+    first = _upload(client).json()["id"]
+    second = _upload(client).json()["id"]
+    client.cookies.clear()
+    third = _upload(client).json()["id"]
+    ctx.scheduler.tick()
+    assert {job.job_id for job in backend.submitted} == {first, third}
+    assert ctx.jobs.get(second)["status"] == "queued"
+    assert backend.take(first).extra["timeout"] == 120
+
+
+def test_guard_cleanup_respects_active_tasks(client, app_ctx):
+    from datetime import timedelta
+    from wind_modeling.db.base import utcnow
+    from wind_modeling.services.retention import sweep
+
+    ctx, _ = app_ctx
+    settings = ctx.settings
+    job = _upload(client).json()["id"]
+    active = _upload(client).json()["id"]
+    client.post(f"/api/v1/jobs/{job}/cancel")
+    result = settings.job_result_dir(job)
+    result.mkdir(parents=True, exist_ok=True)
+    (result / "test").write_text("data")
+    (result / "src").mkdir()
+    (result / "src" / "Model.java").write_text("source")
+    sweep(ctx.db, settings, now=utcnow() + timedelta(hours=2))
+    assert not settings.job_upload_dir(job).exists()
+    assert result.exists() and not (result / "src").exists()
+    assert client.post(f"/api/v1/jobs/{job}/retry").status_code == 410
+    sweep(ctx.db, settings, now=utcnow() + timedelta(days=8))
+    assert not result.exists()
+    assert settings.job_upload_dir(active).exists()
+    assert client.get(f"/api/v1/jobs/{job}").status_code == 404
+
+
+def test_guard_rejects_oversize_before_parse(client):
+    response = client.post("/api/v1/jobs", content=b"x", headers={"Content-Length": str(32 * 1024**2)})
+    assert response.status_code == 413

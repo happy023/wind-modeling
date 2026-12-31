@@ -16,6 +16,7 @@ from ..services.auth_service import AuthService
 from ..services.cleanup_service import CleanupService
 from ..services.pairing_service import PairingService
 from ..services.health import WorkerHealthProbe
+from ..services.retention import sweep
 from ..services.rate_limit import RateLimiter
 from ..settings import Settings, get_settings
 from ..worker_agent.gateway import AgentGateway
@@ -38,9 +39,15 @@ class AppContext:
     backends: dict = field(default_factory=dict)
     gateway: Optional[AgentGateway] = None
     # 应用级限流器（每个 app 实例独立，测试间天然隔离）
-    login_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(10, 300))
-    register_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(5, 3600))
+    login_limiter: RateLimiter = field(init=False)
+    register_limiter: RateLimiter = field(init=False)
+    _sweeper: Optional[asyncio.Task] = None
     _prober: Optional[asyncio.Task] = None
+
+    def __post_init__(self):
+        policy = self.settings.security
+        self.login_limiter = RateLimiter(policy.login_attempts, policy.login_seconds)
+        self.register_limiter = RateLimiter(policy.register_attempts, policy.register_seconds)
 
     # ---- 生命周期 ---------------------------------------------------
     def startup(self) -> "AppContext":
@@ -55,9 +62,15 @@ class AppContext:
     async def start_background(self) -> None:
         await self.logbus.start()
         await self.scheduler.start()
+        self._sweeper = asyncio.create_task(self._cleanup_loop(), name="wm-retention")
         self._prober = asyncio.create_task(self._prober_loop(), name="wm-health")
 
     async def shutdown(self) -> None:
+        if self._sweeper:
+            self._sweeper.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._sweeper
+            self._sweeper = None
         if self._prober is not None:
             self._prober.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -66,6 +79,21 @@ class AppContext:
         await self.scheduler.stop()
         await self.logbus.stop()
         self.db.dispose()
+
+    async def _cleanup_loop(self):
+        while True:
+            delay = self.settings.security.sweep_seconds
+            try:
+                work = asyncio.create_task(asyncio.to_thread(sweep, self.db, self.settings))
+                try:
+                    if await asyncio.shield(work):
+                        delay = min(delay, self.settings.security.pressure_seconds)
+                except asyncio.CancelledError:
+                    await work
+                    raise
+            except Exception:
+                logging.getLogger("wind_modeling.security").exception("定期清理失败")
+            await asyncio.sleep(delay)
 
     async def _prober_loop(self) -> None:
         """周期探测 ssh 建模机在线状态（Agent 由心跳自行上报）。"""
@@ -109,6 +137,7 @@ def build_context(
         build_session=lambda worker_id, task: registry.build_session(worker_id, task),
     )
     local_backend = LocalExecutionBackend(
+        policy=settings.security,
         callbacks=the_scheduler,
         resolve_server=lambda worker_id: registry.resolve_server(worker_id),
     )

@@ -4,6 +4,8 @@
 
 Turn “pull a Windchill model” into an online service with **version choice, multi-user concurrency, ordered queues, and visible progress**.
 
+**Use online:** [https://wind-modeling.okcode.cn/](https://wind-modeling.okcode.cn/)
+
 - **Recommended: Offline modeling worker (`kind: local`)**: Hub runs a local offline toolkit (no VM / SSH / Agent). Upload `.java` → produce class / ClassInfo / SQL, with full progress and results on the job detail page
 - **Versioned workers**: Submitting a job **requires picking a modeling machine** (and its Windchill version). The scheduler dispatches only to that node; if it is busy or offline, the job waits — it is never reassigned to another machine
 - **Queue instead of reject**: Local workers use configurable concurrency. Each SSH or Agent worker runs one job at a time.
@@ -147,6 +149,10 @@ wind-modeling prepare|upload|generate|collect -s lab-wc11
 
 Migrating from older scripts: [`docs/MIGRATION.md`](docs/MIGRATION.md).
 
+## Public deployment
+
+Linux local workers accept guest uploads. Before upgrading, verify systemd user scopes, cgroup v2, Bubblewrap and retention settings. See the [deployment guide](docs/public-security.md) and [configuration example](deploy/security.env.example).
+
 ## Configuration
 
 All settings accept env vars (prefix `WIND_MODELING_`) or `.env`:
@@ -161,7 +167,7 @@ All settings accept env vars (prefix `WIND_MODELING_`) or `.env`:
 | `WIND_MODELING_HEARTBEAT_TIMEOUT_SECONDS` | `30` | Agent heartbeat timeout (offline) |
 | `WIND_MODELING_JOB_TIMEOUT_SECONDS` | `7200` | Max job runtime |
 | `WIND_MODELING_JOB_MAX_ATTEMPTS` | `0` | Max requeues on disconnect etc.; **0 = unlimited** |
-| `WIND_MODELING_MAX_UPLOAD_FILES` / `_BYTES` | `50` / `32MB` | Upload limits |
+| `WIND_MODELING_MAX_UPLOAD_FILES` / `_BYTES` | `100` / `32MB` | Global upload caps, subject to role limits |
 | `WIND_MODELING_ROOT_PATH` | empty | Reverse-proxy subpath, e.g. `/modeling` |
 
 ---

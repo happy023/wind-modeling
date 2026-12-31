@@ -8,12 +8,13 @@ import zipfile
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
 
 from ...core.encoding import EncodingError, detect_java_dir
 from ...core.ids import new_id
 from ...core.job import JobRequest
+from ...services.admission import Admission, check_disk, upload_settings
 from ...services.auth_service import USER_PRIORITY, GUEST_PRIORITY, Actor
 from ...services.class_parser import extract_model_classes
 from ...services.uploads import UploadError, store_uploads
@@ -56,7 +57,8 @@ def list_jobs(
 
 
 @router.post("", response_model=JobOut, status_code=201)
-async def create_job(
+def create_job(
+    request: Request,
     files: list[UploadFile] = File(...),
     requested_version: str = Form(""),
     preferred_worker_id: str = Form(""),
@@ -66,10 +68,19 @@ async def create_job(
     ctx: AppContext = Depends(get_ctx),
     actor: Actor = Depends(get_actor),
 ) -> dict:
+    check_disk(ctx.settings)
+    pinned = preferred_worker_id.strip()
+    if not pinned:
+        raise http_error(400, "必须指定建模机", "worker_required")
+    worker = ctx.registry.snapshot(pinned)
+    if worker is None:
+        raise http_error(400, "建模机不存在", "worker_not_found")
+    if not ctx.settings.security.allows(worker, actor.role, actor.user_id):
+        raise http_error(403, "无权使用该建模机", "worker_forbidden")
     job_id = new_id()
     try:
         stored = store_uploads(
-            ctx.settings,
+            upload_settings(ctx.settings, actor.role),
             job_id,
             [(item.filename or "", item.file) for item in files if item.filename],
             allowed_suffixes=JAVA_SUFFIXES,
@@ -79,48 +90,42 @@ async def create_job(
 
     upload_dir = ctx.settings.job_upload_dir(job_id)
     try:
-        source_encoding = detect_java_dir(upload_dir)
-    except EncodingError as exc:
-        shutil.rmtree(upload_dir, ignore_errors=True)
-        raise http_error(400, str(exc), "encoding_mismatch") from exc
+        try:
+            source_encoding = detect_java_dir(upload_dir)
+        except EncodingError as exc:
+            raise http_error(400, str(exc), "encoding_mismatch") from exc
+        model_classes, warnings = extract_model_classes(upload_dir, encoding=source_encoding)
+        if not model_classes:
+            raise http_error(
+                400,
+                f"上传的 {len(stored)} 个文件里没有可建模的 Java 类"
+                "（需要含 package 与 class 声明的 .java 源文件）",
+                "no_model_classes",
+            )
 
-    model_classes, warnings = extract_model_classes(upload_dir, encoding=source_encoding)
-    if not model_classes:
-        shutil.rmtree(upload_dir, ignore_errors=True)
-        raise http_error(
-            400,
-            f"上传的 {len(stored)} 个文件里没有可建模的 Java 类"
-            "（需要含 package 与 class 声明的 .java 源文件）",
-            "no_model_classes",
+        owner_id = actor.user_id if actor.is_authenticated else actor.guest_owner
+        forced_priority = USER_PRIORITY if actor.is_authenticated else GUEST_PRIORITY
+        _ = priority  # 客户端传入无效
+
+        payload = ctx.jobs.create(
+            JobRequest(
+                requested_version=requested_version,
+                preferred_worker_id=pinned,
+                model_classes=tuple(model_classes),
+                file_names=tuple(item.rel_path for item in stored),
+                label=label,
+                submitted_by=submitted_by,
+                owner_user_id=owner_id,
+                priority=forced_priority,
+                job_id=job_id,
+                source_encoding=source_encoding,
+            ),
+            stored,
+            admission=Admission(ctx.settings, request.client.host if request.client else "unknown"),
         )
-
-    owner_id = actor.user_id if actor.is_authenticated else actor.guest_owner
-    forced_priority = USER_PRIORITY if actor.is_authenticated else GUEST_PRIORITY
-    _ = priority  # 客户端传入无效
-
-    pinned = preferred_worker_id.strip()
-    if not pinned:
+    except Exception:
         shutil.rmtree(upload_dir, ignore_errors=True)
-        raise http_error(400, "必须指定建模机", "worker_required")
-    if ctx.registry.snapshot(pinned) is None:
-        shutil.rmtree(upload_dir, ignore_errors=True)
-        raise http_error(400, f"建模机不存在: {pinned}", "worker_not_found")
-
-    payload = ctx.jobs.create(
-        JobRequest(
-            requested_version=requested_version,
-            preferred_worker_id=pinned,
-            model_classes=tuple(model_classes),
-            file_names=tuple(item.rel_path for item in stored),
-            label=label,
-            submitted_by=submitted_by,
-            owner_user_id=owner_id,
-            priority=forced_priority,
-            job_id=job_id,
-            source_encoding=source_encoding,
-        ),
-        stored,
-    )
+        raise
     for warning in warnings:
         ctx.logbus.submit(job_id, f"{warning['file']}: {warning['error']}", "warning", "pending")
     ctx.logbus.submit(
@@ -188,12 +193,16 @@ def cancel_job(
 
 @router.post("/{job_id}/retry")
 def retry_job(
+    request: Request,
     job_id: str,
     ctx: AppContext = Depends(get_ctx),
     actor: Actor = Depends(get_actor),
 ) -> dict:
     _require_job(ctx, job_id, actor)
-    return ctx.jobs.retry(job_id, max_attempts=ctx.settings.job_max_attempts)
+    return ctx.jobs.retry(
+        job_id, max_attempts=ctx.settings.job_max_attempts,
+        admission=Admission(ctx.settings, request.client.host if request.client else "unknown"),
+    )
 
 
 @router.delete("/{job_id}")

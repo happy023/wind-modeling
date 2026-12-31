@@ -38,6 +38,16 @@ __all__ = [
 ]
 
 
+class AdmissionRow(Base):
+    """独立于任务生命周期的配额流水。guard 行作为事务互斥锁。"""
+    __tablename__ = "admissions"
+    id: Mapped[str] = mapped_column(String(ID_LEN), primary_key=True)
+    job: Mapped[str] = mapped_column(String(ID_LEN), index=True)
+    owner: Mapped[str] = mapped_column(String(ID_LEN), index=True)
+    address: Mapped[str] = mapped_column(String(64), index=True)
+    created_at: Mapped[object] = mapped_column(UtcDateTime, default=utcnow, index=True)
+
+
 class WorkerRow(Base):
     """建模机（执行节点）。
 
@@ -99,8 +109,10 @@ class JobRow(Base):
     worker_id: Mapped[str | None] = mapped_column(
         String(ID_LEN), ForeignKey("workers.id", ondelete="SET NULL"), nullable=True
     )
-    #: 提交时指定的建模机；空 = 调度器按版本自动挑
+    #: 提交时指定的建模机，缺失时不派发
     preferred_worker_id: Mapped[str | None] = mapped_column(String(ID_LEN), nullable=True)
+    retention_done: Mapped[int] = mapped_column(Integer, default=0)
+    retention_role: Mapped[str | None] = mapped_column(String(16), nullable=True)
     #: 任务归属：NULL 为历史无归属任务，g: 前缀为游客，登录用户填 users.id
     owner_user_id: Mapped[str | None] = mapped_column(String(ID_LEN), nullable=True)
     priority: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

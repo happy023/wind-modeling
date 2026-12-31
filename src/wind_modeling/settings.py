@@ -20,6 +20,8 @@ from typing import Optional
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from .guard_settings import Security
+
 __all__ = ["Settings", "get_settings", "package_dir", "repo_root", "redact_dsn"]
 
 _ENV_PREFIX = "WIND_MODELING_"
@@ -81,10 +83,13 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_prefix=_ENV_PREFIX,
+        env_nested_delimiter="__",
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    security: Security = Field(default_factory=Security)
 
     # ---- 存储 -------------------------------------------------------
     data_dir: Path = Field(default_factory=_default_data_dir, description="数据根目录")
@@ -111,7 +116,7 @@ class Settings(BaseSettings):
     stale_queued_seconds: float = Field(default=1800.0, description="排队过久告警阈值")
 
     # ---- 上传 / 产物 -------------------------------------------------
-    max_upload_files: int = Field(default=50)
+    max_upload_files: int = Field(default=100)
     max_upload_bytes: int = Field(default=32 * 1024 * 1024, description="单文件上限")
     max_job_bytes: int = Field(default=64 * 1024 * 1024, description="单任务上传总量上限")
     allow_directory_upload: bool = Field(default=True)

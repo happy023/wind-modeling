@@ -24,6 +24,7 @@ public class Foo {
 @pytest.fixture()
 def env(tmp_path: Path):
     settings = Settings(
+        security={"remote_access": "public", "guest": {"queued": 2}},  # 模拟公开 SSH 测试节点
         data_dir=tmp_path,
         database_url=f"sqlite+pysqlite:///{(tmp_path / 'wm.db').as_posix()}",
         servers_file=str(tmp_path / "missing.yaml"),

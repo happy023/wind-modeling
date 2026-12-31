@@ -14,7 +14,8 @@ from ...db.repositories.site_settings import (
 )
 from ...services.auth_service import Actor
 from ..context import AppContext
-from ..deps import get_ctx, require_admin
+from ..deps import get_actor, get_ctx, require_admin
+from ...services.admission import upload_settings
 from ..errors import http_error
 from ..schemas import (
     CleanupPrefixesIn,
@@ -31,11 +32,11 @@ _CONTACT_KEYS = [KEY_CONTACT_EMAIL, KEY_GITEE_URL]
 
 
 @router.get("/info", response_model=SystemInfoOut)
-def info(ctx: AppContext = Depends(get_ctx)) -> dict:
+def info(actor: Actor = Depends(get_actor), ctx: AppContext = Depends(get_ctx)) -> dict:
     """平台配置（不含任何凭据）。"""
     from ... import __version__
 
-    return {"version": __version__, **ctx.settings.public_dict()}
+    return {"version": __version__, **upload_settings(ctx.settings, actor.role).public_dict()}
 
 
 @router.get("/contact", response_model=ContactOut)

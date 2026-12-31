@@ -134,8 +134,12 @@ def store_uploads(
 
             digest = hashlib.sha256()
             size = 0
-            with open(target, "wb") as handle:
-                for chunk in chunks:
+            if target.exists():
+                raise UploadError("上传文件路径重复")
+            with open(target, "xb") as handle:
+                # 文件迭代器按行读取，单行源码也应分块处理。
+                stream = iter(lambda: chunks.read(65536), b"") if hasattr(chunks, "read") else chunks
+                for chunk in stream:
                     if not chunk:
                         continue
                     size += len(chunk)
@@ -143,11 +147,11 @@ def store_uploads(
                     if size > limits.max_upload_bytes:
                         raise UploadError(
                             f"{rel} 超过单文件上限 "
-                            f"{limits.max_upload_bytes // (1024 * 1024)} MB"
+                            f"{limits.max_upload_bytes / 1024:g} KiB"
                         )
                     if total > limits.max_job_bytes:
                         raise UploadError(
-                            f"本任务上传总量超过 {limits.max_job_bytes // (1024 * 1024)} MB"
+                            f"本任务上传总量超过 {limits.max_job_bytes / 1024:g} KiB"
                         )
                     digest.update(chunk)
                     handle.write(chunk)

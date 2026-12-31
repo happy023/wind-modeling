@@ -28,6 +28,7 @@ from ..db import Database
 from ..db.repositories import JobRepository, WorkerRepository
 from ..execution.backend import ExecutionCallbacks, ExecutionTask
 from ..execution.logbus import LogBus
+from ..services.admission import can_dispatch, serialize, role_of, disk_state
 from ..services.mapping import worker_to_domain
 from ..services.worker_registry import WorkerRegistry
 from ..settings import Settings
@@ -282,14 +283,16 @@ class Scheduler:
 
     def _enforce_timeouts(self) -> list[str]:
         """超过 ``job_timeout_seconds`` 的任务判失败，避免僵尸任务永久占位。"""
-        limit = float(self._settings.job_timeout_seconds)
-        if limit <= 0:
-            return []
+        global_limit = float(self._settings.job_timeout_seconds)
         failed: list[tuple[str, str]] = []
         now = datetime.now(timezone.utc)
         with self._db.write_session() as session:
             rows = self.jobs.list(session, statuses=[JobStatus.RUNNING, JobStatus.CANCELING])
             for row in rows:
+                role = role_of(session, row.owner_user_id)
+                limit = getattr(self._settings.security, role, self._settings.security.guest).timeout
+                if global_limit > 0:
+                    limit = min(limit, global_limit)
                 started = _aware(row.started_at)
                 if not started or (now - started).total_seconds() <= limit:
                     continue
@@ -373,6 +376,8 @@ class Scheduler:
     def _dispatch(self) -> list[str]:
         """按队列顺序把任务派给空闲且版本匹配的节点。"""
         dispatched: list[str] = []
+        if disk_state(self._settings)[1]:
+            return dispatched
 
         with self._db.read_session() as session:
             pending = []
@@ -385,6 +390,8 @@ class Scheduler:
                         session, preferred_worker_id=row.id, offset=offset, limit=32
                     )
                     for job in batch:
+                        if not can_dispatch(session, self._settings.security, job, row):
+                            continue
                         if self._pick_worker([worker], job.requested_version, preferred_worker_id=row.id):
                             pending.append((job, worker))
                             capacity -= 1
@@ -441,6 +448,12 @@ class Scheduler:
         否则节点被一个不会执行的任务永久占住（该机队列停摆）。
         """
         with self._db.write_session() as session:
+            serialize(session)
+            job = self.jobs.get(session, job_id)
+            worker = self.workers.get(session, worker_id)
+            if (not job or not worker or job.preferred_worker_id != worker_id
+                    or not can_dispatch(session, self._settings.security, job, worker)):
+                return False
             if not self.workers.attach_job(session, worker_id, job_id):
                 return False
             moved = self.jobs.transition(
@@ -462,6 +475,14 @@ class Scheduler:
         job_id = job.id
         settings = self._settings
         encoding = getattr(job, "source_encoding", None) or "utf-8"
+        local = {}
+        if worker.kind == WorkerKind.LOCAL:
+            with self._db.read_session() as session:
+                role = role_of(session, job.owner_user_id)
+            limit = getattr(settings.security, role, settings.security.guest).timeout
+            if settings.job_timeout_seconds > 0:
+                limit = min(limit, settings.job_timeout_seconds)
+            local = {"timeout": limit}
         return ExecutionTask(
             job_id=job_id,
             worker_id=worker.id,
@@ -473,6 +494,7 @@ class Scheduler:
             label=job.label or "",
             submitted_by=job.submitted_by or "",
             extra={
+                **local,
                 "encoding": encoding,
                 "cleanup_prefixes": self._cleanup_prefixes(),
             },

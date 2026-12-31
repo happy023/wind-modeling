@@ -17,6 +17,7 @@ from ..core.job import TERMINAL_STATUSES, JobQueueView, JobRequest, JobStatus
 from ..db import Database
 from ..db.repositories import FileRepository, JobRepository, LogRepository
 from .auth_service import Actor
+from .admission import serialize
 from .mapping import event_to_dict, job_to_dict, status_label, step_label
 from .uploads import StoredFile
 
@@ -31,11 +32,14 @@ class JobService:
         self.logs = LogRepository()
 
     # ---- 创建 -------------------------------------------------------
-    def create(self, request: JobRequest, files: Sequence[StoredFile]) -> dict:
+    def create(self, request: JobRequest, files: Sequence[StoredFile], *, admission=None) -> dict:
         pinned = (request.preferred_worker_id or "").strip()
         if not pinned:
             raise ValueError("必须指定建模机")
         with self._db.write_session() as session:
+            if admission:
+                serialize(session)
+                role = admission.accept(session, request.job_id, request.owner_user_id, pinned)
             row = self.jobs.create(
                 session,
                 requested_version=request.requested_version,
@@ -50,6 +54,8 @@ class JobService:
                 job_id=request.job_id or None,
                 source_encoding=request.source_encoding or "utf-8",
             )
+            if admission:
+                row.retention_role = role
             self.files.add_many(
                 session,
                 row.id,
@@ -203,7 +209,7 @@ class JobService:
                 raise JobStateError("该任务已结束，无法取消")
         return self.get(job_id)
 
-    def retry(self, job_id: str, *, max_attempts: int = 0) -> dict:
+    def retry(self, job_id: str, *, max_attempts: int = 0, admission=None) -> dict:
         """终态任务重新排队（失败 / 失联 / 成功 / 已取消；会清空错误信息）。
 
         ``max_attempts <= 0`` 表示**不限重试次数**（默认）。
@@ -217,6 +223,8 @@ class JobService:
             JobStatus.CANCELED,
         )
         with self._db.write_session() as session:
+            if admission:
+                serialize(session)
             row = self.jobs.get(session, job_id)
             if row is None:
                 raise JobNotFound(job_id)
@@ -224,6 +232,10 @@ class JobService:
                 raise JobStateError("只有已结束的任务可以重试")
             if not retryable(row.attempt, max_attempts):
                 raise JobStateError(f"已达到最大尝试次数（{max_attempts}）")
+            if admission:
+                row.retention_done = 0
+                row.retention_role = admission.accept(
+                    session, job_id, row.owner_user_id, row.preferred_worker_id, retry=True)
             self.jobs.increment_attempt(session, job_id)
             ok = self.jobs.transition(
                 session,

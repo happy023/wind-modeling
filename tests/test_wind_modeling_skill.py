@@ -886,6 +886,7 @@ def platform(tmp_path: Path, cli: ModuleType):
     data_dir = tmp_path / "data"
     data_dir.mkdir()  # sqlite 不会自动建父目录
     settings = Settings(
+        security={"remote_access": "public", "guest": {"files": 50}},
         data_dir=data_dir,
         database_url=f"sqlite+pysqlite:///{(data_dir / 'wm.db').as_posix()}",
         servers_file=str(tmp_path / "missing-servers.yaml"),  # 不自动发现本机清单

@@ -61,7 +61,7 @@ for version in 8 11; do
     fi
 done
 ant() {
-    env -i HOME=/tmp LANG=C.UTF-8 JAVA_HOME=/jdk WT_HOME=/wt wt_home=/wt PATH=/jdk/bin:/usr/bin:/bin \
+    env -i JAVA_TOOL_OPTIONS="-Xmx${WM_HEAP_MIB:-1024}m" HOME=/tmp LANG=C.UTF-8 JAVA_HOME=/jdk WT_HOME=/wt wt_home=/wt PATH=/jdk/bin:/usr/bin:/bin \
         "$(command -v bwrap)" --unshare-all --die-with-parent --cap-drop ALL --hostname localhost \
         --ro-bind "$work/hosts" /etc/hosts --ro-bind /usr /usr --symlink usr/bin /bin \
         --symlink usr/lib64 /lib64 --symlink usr/lib /lib --proc /proc --dev /dev --tmpfs /tmp \
@@ -77,11 +77,12 @@ for model in "${models[@]}"; do
     rel=${model%/*}
     cls=${model##*/}
     ddl="db/sql3/$rel/create_${cls}_Table.sql"
+    [[ $(realpath -e -- "$ddl") == "$wt/$ddl" && -f $ddl ]] || fail "无效路径 $ddl"
     grep -Eiq 'CREATE[[:space:]]+TABLE' "$ddl" || fail "无效建表文件 $ddl"
     for path in "src/$model.java" "src_gen/$rel/_$cls.java" "codebase/$model.class" \
         "codebase/$rel/_$cls.class" "codebase/$model.ClassInfo.ser" \
         "codebase/$model"\$*.class "codebase/$rel/_$cls"\$*.class "db/sql3/$rel/"*.sql; do
-        [[ -s $path && ! -L $path ]] || fail "缺失或无效产物 $path"
+        [[ -f $path && -s $path && $(realpath -e -- "$path") == "$wt/$path" ]] || fail "缺失或无效产物 $path"
         mkdir -p "$out/${path%/*}"
         cp -- "$path" "$out/$path"
     done

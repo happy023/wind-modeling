@@ -9,10 +9,12 @@ import shutil
 import sys
 import subprocess
 import threading
+import time
 import tempfile
 from pathlib import Path
 from typing import Callable, Optional
 
+from ..guard_settings import Security
 from ..core.job import JobStep
 from ..core.worker import WorkerKind
 from ..services.class_parser import scan_java_files
@@ -21,6 +23,37 @@ from .backend import ExecutionCallbacks, ExecutionTask
 __all__ = ["LocalExecutionBackend", "toolkit_is_ready"]
 
 _WINDOWS = os.name == "nt"
+
+
+def scope_command(cmd, policy, timeout):
+    legacy = policy.legacy_system_scope
+    timer = (["timeout", "--foreground", "-k", "5", str(timeout)] if legacy
+             else ["-p", f"RuntimeMaxSec={timeout}s"])
+    return [
+        "systemd-run", *([] if legacy else ["--user"]), "--scope", "--quiet",
+        "-p", f"CPUQuota={policy.cpu_percent}%",
+        "-p", f"MemoryMax={policy.memory_mib}M",
+        "-p", f"TasksMax={policy.tasks_max}",
+        *timer,
+        sys.executable, "-I", str(Path(__file__).with_name("check_scope.py").resolve()),
+        str(policy.cpu_percent), str(policy.memory_mib), str(policy.tasks_max), *cmd,
+    ]
+
+
+def over_budget(root, mib):
+    size = 0
+    try:
+        for folder, _, files in os.walk(root):
+            for name in files:
+                try:
+                    size += (Path(folder) / name).lstat().st_size
+                except FileNotFoundError:  # 构建过程中会移动文件
+                    continue
+                if size > mib * 1024**2:
+                    return True
+    except OSError:
+        return True
+    return False
 
 
 def _terminate_tree(proc: subprocess.Popen) -> None:
@@ -151,8 +184,10 @@ class LocalExecutionBackend:
         *,
         callbacks: ExecutionCallbacks,
         resolve_server: Callable[[str], object],
+        policy: Optional[Security] = None,
         log: Optional[Callable[[str], None]] = None,
     ) -> None:
+        self._policy = policy or Security()
         self._callbacks = callbacks
         self._resolve_server = resolve_server
         self._log = log or (lambda message: None)
@@ -329,10 +364,21 @@ class LocalExecutionBackend:
                 encoding,
                 *(str(p.resolve()) for p in java_files),
             ]
+        policy = self._policy
+        timeout = (task.extra or {}).get("timeout", policy.guest.timeout)
+        env = None
+        if not _WINDOWS:
+            env = {key: os.environ[key] for key in (
+                "PATH", "HOME", "JAVA_HOME", "LANG", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"
+            ) if key in os.environ}
+            env["WM_HEAP_MIB"] = str(policy.heap_mib)
+            if policy.systemd_scope:
+                cmd = scope_command(cmd, policy, timeout)
         try:
             proc = subprocess.Popen(
                 cmd,
                 cwd=str(toolkit_root),
+                env=env,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
@@ -348,14 +394,44 @@ class LocalExecutionBackend:
         if handle.cancel.is_set():
             _terminate_tree(proc)
         assert proc.stdout is not None
-        for line in proc.stdout:
-            text = line.rstrip("\r\n")
-            if text:
-                self._emit(task, "info", text, JobStep.GENERATE)
-            if handle.cancel.is_set():
+        stop = threading.Event()
+        failures = []
+
+        def monitor():
+            deadline = time.monotonic() + timeout
+            while not stop.wait(max(0, min(policy.poll_seconds, deadline - time.monotonic()))):
+                if time.monotonic() >= deadline:
+                    failures.append("建模执行超时")
+                elif over_budget(toolkit_root, policy.work_mib):
+                    failures.append("建模工作目录超限")
+                if failures:
+                    _terminate_tree(proc)
+                    return
+
+        watchdog = threading.Thread(target=monitor, daemon=True)
+        watchdog.start()
+        try:
+            lines = (iter(lambda: proc.stdout.readline(policy.line_chars), "")
+                     if hasattr(proc.stdout, "readline") else proc.stdout)
+            for index, line in enumerate(lines):
+                text = line.rstrip("\r\n")
+                if index == policy.log_lines:
+                    self._emit(task, "warning", "达到日志上限，后续输出省略", JobStep.GENERATE)
+                elif text and index < policy.log_lines:
+                    self._emit(task, "info", text, JobStep.GENERATE)
+                if handle.cancel.is_set():
+                    _terminate_tree(proc)
+                    break
+            code = proc.wait()
+        finally:
+            stop.set()
+            watchdog.join()
+            if proc.poll() is None:
                 _terminate_tree(proc)
-                break
-        code = proc.wait()
+        if failures:
+            return failures[0]
+        if over_budget(toolkit_root, policy.work_mib):
+            return "建模工作目录超限"
         with self._lock:
             handle.proc = None
         if handle.cancel.is_set():

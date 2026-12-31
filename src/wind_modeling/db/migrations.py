@@ -24,7 +24,7 @@ from .session import Database
 
 __all__ = ["CURRENT_VERSION", "current_version", "upgrade"]
 
-_CURRENT_SCHEMA_VERSION = 9
+_CURRENT_SCHEMA_VERSION = 10
 
 
 def CURRENT_VERSION() -> int:  # noqa: N802 - 保持与常量语义一致的可读名字
@@ -148,6 +148,18 @@ def _v9_cleanup_prefix_defaults(db: Database) -> None:
         SiteSettingsRepository().ensure_defaults(session, DEFAULT_CLEANUP_SETTINGS)
 
 
+def _v10_admissions(db: Database) -> None:
+    from .models import AdmissionRow
+
+    _add_column(db, "jobs", "retention_done", "INTEGER NOT NULL DEFAULT 0")
+    _add_column(db, "jobs", "retention_role", "VARCHAR(16) DEFAULT NULL")
+
+    db.create_all()
+    with db.write_session() as session:
+        if session.get(AdmissionRow, "guard") is None:
+            session.add(AdmissionRow(id="guard", job="", owner="", address=""))
+
+
 #: 版本化步骤：``(目标版本, 执行函数)``，按序执行，可重复调用
 _STEPS: list[tuple[int, Callable[[Database], None]]] = [
     (1, _v1_initial),
@@ -159,6 +171,7 @@ _STEPS: list[tuple[int, Callable[[Database], None]]] = [
     (7, _v7_user_invite_lineage),
     (8, _v8_job_encoding_cleanup),
     (9, _v9_cleanup_prefix_defaults),
+    (10, _v10_admissions),
 ]
 
 

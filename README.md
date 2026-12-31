@@ -4,6 +4,8 @@
 
 把「拉 Windchill 模型」这件事变成一个**多版本可选、多人并发、排队有序、过程可见**的在线服务。
 
+**在线使用：** [https://wind-modeling.okcode.cn/](https://wind-modeling.okcode.cn/)
+
 [Windchill 12.1 独立离线工具包](vm/windchill-model-toolkit-12/README.md#jdk-版本) 的 JDK 由使用者在仓库外安装。推荐 Oracle JDK 11.0.19+9-LTS-224（Windows x64），与虚拟机版本一致。
 
 - **主推：离线建模机（`kind: local`）**：Hub 本机直接调离线工具包（无需虚拟机 / SSH / Agent），上传 `.java` → 生成 class / ClassInfo / SQL，过程与结果全在任务详情页可见
@@ -164,6 +166,10 @@ wind-modeling prepare|upload|generate|collect -s lab-wc11
 
 从旧版脚本迁移见 [`docs/MIGRATION.md`](docs/MIGRATION.md)。
 
+## 公网安全
+
+Linux 离线建模默认允许游客上传，按身份、IP 和指定建模机限制提交。**升级前请检查 systemd 用户作用域、cgroup v2 和 Bubblewrap**，并确认过期清理设置。详见 [部署与验收](docs/public-security.md) 和 [完整配置示例](deploy/security.env.example)。
+
 ## 配置项
 
 全部支持环境变量（前缀 `WIND_MODELING_`）或 `.env`：
@@ -178,7 +184,7 @@ wind-modeling prepare|upload|generate|collect -s lab-wc11
 | `WIND_MODELING_HEARTBEAT_TIMEOUT_SECONDS` | `30` | Agent 心跳超时（判掉线） |
 | `WIND_MODELING_JOB_TIMEOUT_SECONDS` | `7200` | 单任务最长执行时间 |
 | `WIND_MODELING_JOB_MAX_ATTEMPTS` | `0` | 失联等故障的最大重排次数，**0 = 不限** |
-| `WIND_MODELING_MAX_UPLOAD_FILES` / `_BYTES` | `50` / `32MB` | 上传限制 |
+| `WIND_MODELING_MAX_UPLOAD_FILES` / `_BYTES` | `100` / `32MB` | 全局上传上限，另受角色限制 |
 | `WIND_MODELING_ROOT_PATH` | 空 | 反向代理子路径，如 `/modeling` |
 
 ---

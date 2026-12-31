@@ -13,7 +13,7 @@ from fastapi import APIRouter, Body, Depends, Query
 from ...core.errors import WorkerNotFound
 from ...services.auth_service import Actor
 from ..context import AppContext
-from ..deps import get_ctx, require_admin
+from ..deps import get_actor, get_ctx, require_admin
 from ..schemas import VersionOptionOut, WorkerOut
 
 router = APIRouter(prefix="/api/v1/workers", tags=["workers"])
@@ -21,16 +21,17 @@ router = APIRouter(prefix="/api/v1/workers", tags=["workers"])
 
 @router.get("", response_model=list[WorkerOut])
 def list_workers(
+    actor: Actor = Depends(get_actor),
     kind: Optional[str] = Query(None, description="ssh | agent | local"),
     ctx: AppContext = Depends(get_ctx),
 ) -> list[dict]:
-    return ctx.registry.list_workers(kind=kind)
+    return ctx.registry.list_workers(kind=kind, visible=lambda w: ctx.settings.security.allows(w, actor.role, actor.user_id))
 
 
 @router.get("/versions", response_model=list[VersionOptionOut])
-def available_versions(ctx: AppContext = Depends(get_ctx)) -> list[dict]:
+def available_versions(actor: Actor = Depends(get_actor), ctx: AppContext = Depends(get_ctx)) -> list[dict]:
     """当前在线节点能提供的 Windchill 版本（工作台下拉框数据源）。"""
-    return ctx.registry.available_versions()
+    return ctx.registry.available_versions(visible=lambda w: ctx.settings.security.allows(w, actor.role, actor.user_id))
 
 
 @router.post("/cleanup-packages")

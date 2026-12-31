@@ -22,6 +22,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ..services.auth_service import Actor
 from ..settings import Settings, get_settings
+from .guard import Ingress
+from ..services.admission import Rejected, audit
 from .context import AppContext, build_context
 from .deps import require_admin
 from .errors import (
@@ -110,6 +112,13 @@ def create_app(
         openapi_url=None,
     )
     app.state.ctx = ctx  # 预置，供测试与 lifespan 之前的早期访问
+
+    app.add_middleware(Ingress, policy=settings.security)
+
+    @app.exception_handler(Rejected)
+    async def rejected(_request, exc):
+        audit.info("rejected=%s", exc.code)
+        return JSONResponse({"detail": str(exc), "code": exc.code}, status_code=exc.status)
 
     for error_type in _DOMAIN_ERRORS:
         app.add_exception_handler(error_type, domain_error_handler)

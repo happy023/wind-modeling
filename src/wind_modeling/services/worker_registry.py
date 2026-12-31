@@ -144,12 +144,12 @@ class WorkerRegistry:
         return session
 
     # ---- 查询 -------------------------------------------------------
-    def list_workers(self, *, kind: Optional[str] = None) -> list[dict]:
+    def list_workers(self, *, kind: Optional[str] = None, visible=None) -> list[dict]:
         with self._db.read_session() as session:
             rows = self.workers.list(session, kind=kind)
             return [
                 {**worker_to_dict(row), "running_count": len(self.workers.claims(session, row))}
-                for row in rows
+                for row in rows if visible is None or visible(row)
             ]
 
     def snapshot(self, worker_id: str):
@@ -157,12 +157,12 @@ class WorkerRegistry:
             row = self.workers.get(session, worker_id)
             return worker_to_domain(row) if row else None
 
-    def available_versions(self) -> list[dict]:
+    def available_versions(self, *, visible=None) -> list[dict]:
         """当前在线节点能提供的版本（前端版本下拉框数据源）。"""
         out: dict[str, dict] = {}
         with self._db.read_session() as session:
             for row in self.workers.list(session):
-                if not row.enabled:
+                if (visible and not visible(row)) or not row.enabled:
                     continue
                 if row.status not in (
                     WorkerStatus.ONLINE.value,
