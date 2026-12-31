@@ -168,3 +168,5 @@ jdk*.msi
 /vm/windchill-model-toolkit-*/output/
 /vm/windchill-model-toolkit-*/output-*/
 /vm/windchill-model-toolkit-*/work-*/
+
+阿里云部署参考.md
