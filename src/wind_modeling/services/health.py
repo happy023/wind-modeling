@@ -77,7 +77,7 @@ class WorkerHealthProbe:
     async def run_once(self) -> dict[str, ProbeResult]:
         """探测全部已启用的 ssh / local 节点，返回 ``worker_id → 结果``。"""
         ssh_targets: list[tuple[str, str, str, int]] = []
-        local_targets: list[tuple[str, str, str]] = []  # id, label, toolkit_root
+        local_targets: list[tuple[str, str, str, str]] = []  # id, label, toolkit_root
         busy: set[str] = set()
         with self._db.read_session() as session:
             for row in self._workers.list(session):
@@ -96,7 +96,7 @@ class WorkerHealthProbe:
                 label = row.label or row.id
                 if row.kind == WorkerKind.LOCAL.value:
                     toolkit = str(getattr(server, "toolkit_root", "") or "")
-                    local_targets.append((row.id, label, toolkit))
+                    local_targets.append((row.id, label, toolkit, getattr(server, "java_home", "")))
                 else:
                     ssh_targets.append(
                         (row.id, label, server.host, int(server.port or 22))
@@ -169,8 +169,8 @@ class WorkerHealthProbe:
                 except Exception:
                     pass
 
-    async def _probe_local(self, worker_id: str, label: str, toolkit_root: str) -> ProbeResult:
-        ok, reason = await asyncio.to_thread(toolkit_is_ready, toolkit_root)
+    async def _probe_local(self, worker_id: str, label: str, toolkit_root: str, java_home: str = "") -> ProbeResult:
+        ok, reason = await asyncio.to_thread(toolkit_is_ready, toolkit_root, java_home)
         if ok:
             return ProbeResult(worker_id, label, online=True, latency_ms=0)
         return ProbeResult(worker_id, label, online=False, error=reason or "工具包不可用")

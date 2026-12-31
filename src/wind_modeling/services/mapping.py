@@ -109,7 +109,7 @@ def job_to_dict(
         "worker_id": row.worker_id,
         "worker_label": worker_name,
         "priority": row.priority,
-        "owner_user_id": getattr(row, "owner_user_id", None),
+        "owner_user_id": None if (row.owner_user_id or "").startswith("g:") else row.owner_user_id,
         "label": row.label or "",
         "submitted_by": row.submitted_by or "",
         "model_classes": list(row.model_classes or []),

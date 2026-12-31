@@ -147,7 +147,10 @@ class WorkerRegistry:
     def list_workers(self, *, kind: Optional[str] = None) -> list[dict]:
         with self._db.read_session() as session:
             rows = self.workers.list(session, kind=kind)
-            return [worker_to_dict(row) for row in rows]
+            return [
+                {**worker_to_dict(row), "running_count": len(self.workers.claims(session, row))}
+                for row in rows
+            ]
 
     def snapshot(self, worker_id: str):
         with self._db.read_session() as session:

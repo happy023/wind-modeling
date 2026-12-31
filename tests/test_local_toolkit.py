@@ -157,7 +157,8 @@ class _Callbacks:
         self.finished.append({"ok": False, "error": reason, "step": "lost"})
 
 
-def test_local_backend_runs_and_collects(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("portable", [False, True])
+def test_local_backend_runs_and_collects(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, portable: bool) -> None:
     toolkit = _write_toolkit(tmp_path / "kit")
     upload = tmp_path / "upload"
     upload.mkdir()
@@ -166,15 +167,24 @@ def test_local_backend_runs_and_collects(tmp_path: Path, monkeypatch: pytest.Mon
     )
     result_dir = tmp_path / "result"
 
+    if portable:
+        (toolkit / "runtime.zip").write_bytes(b"test archive")
+        (toolkit / "jdk1.8/bin/java.exe").touch()
     captured: dict[str, object] = {}
 
     def fake_popen(cmd, **kwargs):
         captured["cmd"] = cmd
-        dist = toolkit / "dist" / "codebase" / "ext" / "app"
+        work = Path(kwargs["cwd"])
+        assert work != toolkit
+        if portable:
+            assert (work / "runtime.zip").read_bytes() == b"test archive"
+            assert (work / "inputs/0/Foo.java").read_bytes() == (upload / "Foo.java").read_bytes()
+        output = work / ("output" if portable else "dist")
+        dist = output / "codebase" / "ext" / "app"
         dist.mkdir(parents=True, exist_ok=True)
         (dist / "Foo.ClassInfo.ser").write_bytes(b"ser")
         (dist / "Foo.class").write_bytes(b"cls")
-        sql = toolkit / "dist" / "db" / "sql3" / "ext" / "app"
+        sql = output / "db" / "sql3" / "ext" / "app"
         sql.mkdir(parents=True, exist_ok=True)
         (sql / "create_Foo_Table.sql").write_text("-- sql\n", encoding="utf-8")
 
@@ -200,6 +210,7 @@ def test_local_backend_runs_and_collects(tmp_path: Path, monkeypatch: pytest.Mon
     server = SimpleNamespace(
         kind="local",
         toolkit_root=str(toolkit),
+        java_home=str(toolkit / "jdk1.8") if portable else "",
         wt_home=str(toolkit / "windchill"),
     )
     callbacks = _Callbacks()
@@ -237,3 +248,7 @@ def test_local_backend_runs_and_collects(tmp_path: Path, monkeypatch: pytest.Mon
     command = cmd[cmd.index("-Command") + 1]
     assert "-ModelJava @(" in command
     assert "Foo.java" in command
+    assert not (toolkit / "dist").exists()
+    assert not (toolkit / "output").exists()
+    if portable:
+        assert "-JDK " in command

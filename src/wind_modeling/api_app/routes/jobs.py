@@ -94,7 +94,7 @@ async def create_job(
             "no_model_classes",
         )
 
-    owner_id = actor.user_id if actor.is_authenticated else None
+    owner_id = actor.user_id if actor.is_authenticated else actor.guest_owner
     forced_priority = USER_PRIORITY if actor.is_authenticated else GUEST_PRIORITY
     _ = priority  # 客户端传入无效
 

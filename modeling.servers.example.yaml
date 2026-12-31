@@ -5,56 +5,59 @@
 #
 # 用法：
 #   1. 复制本文件为 modeling.servers.yaml（同目录，已 gitignore）
-#   2. 填写 host / 密码等；default 填默认机 id
+#   2. 设置 JAVA8_HOME 和 JAVA11_HOME，删除不用的节点，default 指向保留的一台
 #   3. 环境变量 WIND_MODELING_SERVERS 可指向任意路径覆盖
 #
 # 调用方：wind-modeling 平台、wind-modeling 库、windchill-cli `wc model`。
 
-default: lab-wc11
-
+default: local-wc11
 servers:
-  # --- Hub 直连（ssh）节点：平台主动 SSH 上去执行，建模机上无需安装任何东西 ---
-  lab-wc11:
-    label: "实验室 WC11 建模机"
-    host: 192.168.1.100
-    user: root
-    password: "change-me"
-    port: 22
-    wt_home: /ptc/Windchill_11.0/Windchill
-    # os: linux   # 可选：linux / windows；省略则连接后自动探测
-    timeout: 60
-    wc_versions: ["11.0"]      # 该机能产出 11.0 的 class；省略则从 wt_home 推断
-    concurrency: 1             # Windchill 不支持并发，保持 1
-    enabled: true
-
-  win-wc10:
-    label: "Windows WC10.2 建模机"
-    host: 192.168.1.50
-    user: Administrator
-    password: "change-me"
-    port: 22
-    wt_home: C:/ptc/Windchill_10.2/Windchill
-    os: windows
-    timeout: 60
+  local-wc11:
+    kind: local
+    label: "WC 11.0"
+    toolkit_root: ./vm/windchill-model-toolkit-11
+    java_home: "${JAVA8_HOME}"
+    wc_versions: ["11.0"]
+    concurrency: 1
+  local-wc102:
+    kind: local
+    label: "WC 10.2"
+    toolkit_root: ./vm/windchill-model-toolkit-10.2
+    java_home: "${JAVA8_HOME}"
     wc_versions: ["10.2"]
+    concurrency: 1
+  local-wc121:
+    kind: local
+    label: "WC 12.1"
+    toolkit_root: ./vm/windchill-model-toolkit-12
+    java_home: "${JAVA11_HOME}"
+    wc_versions: ["12.1"]
+    concurrency: 1
 
-  # --- 本机离线工具包（local，主推）：Hub 本机调工具包，无需虚拟机 / SSH / Agent ---
-  # Linux：JDK 目录名必须是 jdk1.8；ant 用 -Dclass.encoding；wt.properties 勿含客户 ext/app
-  # local-wc11:
-  #   kind: local
-  #   label: "云端 WC11 离线建模机"
-  #   toolkit_root: D:/vm/windchill-model-toolkit-11   # Linux 例：/opt/wc11-offline
-  #   wc_versions: ["11.0"]
-  #   concurrency: 1
+  # --- Hub 直连（ssh）节点：平台主动 SSH 上去执行，建模机上无需安装任何东西 ---
+  # lab-wc11:
+  #   label: "实验室 WC11 建模机"
+  #   host: 192.168.1.100
+  #   user: root
+  #   password: "change-me"
+  #   port: 22
+  #   wt_home: /ptc/Windchill_11.0/Windchill
+  #   # os: linux   # 可选：linux / windows；省略则连接后自动探测
+  #   timeout: 60
+  #   wc_versions: ["11.0"]      # 该机能产出 11.0 的 class；省略则从 wt_home 推断
+  #   concurrency: 1             # Windchill 不支持并发，保持 1
   #   enabled: true
-  # local-wc102:
-  #   kind: local
-  #   label: "云端 WC10.2 离线建模机"
-  #   os: linux
-  #   toolkit_root: /opt/wc102-offline
+
+  # win-wc10:
+  #   label: "Windows WC10.2 建模机"
+  #   host: 192.168.1.50
+  #   user: Administrator
+  #   password: "change-me"
+  #   port: 22
+  #   wt_home: C:/ptc/Windchill_10.2/Windchill
+  #   os: windows
+  #   timeout: 60
   #   wc_versions: ["10.2"]
-  #   concurrency: 1
-  #   enabled: true
 
   # --- Agent 节点：不在这里配 ---
   # 用户在自己的建模机上跑 worker/wind_modeling_worker.py，

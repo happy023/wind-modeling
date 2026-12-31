@@ -10,8 +10,7 @@
     2) 派发 dispatch  —— 队列按 (优先级, 入队时间) 取队首，匹配空闲节点
     3) 取消 cancel    —— 用户已请求取消的任务通知执行端
 
-并发模型：单节点 Windchill 不支持并发，因此每个节点 ``concurrency=1``；
-节点在线数决定平台并发上限——两台 WC11 可同时跑两个任务，同一台则排队。
+离线节点按配置分配独立工作目录。SSH 和 Agent 每台同时执行一个任务。
 """
 
 from __future__ import annotations
@@ -376,29 +375,26 @@ class Scheduler:
         dispatched: list[str] = []
 
         with self._db.read_session() as session:
-            candidates: list[Worker] = [
-                self._to_domain(row)
-                for row in self.workers.free_candidates(session)
-            ]
+            pending = []
+            for row in self.workers.free_candidates(session):
+                worker = self._to_domain(row)
+                capacity = self.workers.available(session, row)
+                offset = 0
+                while capacity:
+                    batch = self.jobs.next_queued(
+                        session, preferred_worker_id=row.id, offset=offset, limit=32
+                    )
+                    for job in batch:
+                        if self._pick_worker([worker], job.requested_version, preferred_worker_id=row.id):
+                            pending.append((job, worker))
+                            capacity -= 1
+                            if not capacity:
+                                break
+                    if len(batch) < 32:
+                        break
+                    offset += len(batch)
 
-        if not candidates:
-            return dispatched
-
-        with self._db.read_session() as session:
-            queued = self.jobs.next_queued(session, limit=100)
-
-        pending_workers = list(candidates)
-        for job in queued:
-            if not pending_workers:
-                break
-            target = self._pick_worker(
-                pending_workers,
-                job.requested_version,
-                preferred_worker_id=getattr(job, "preferred_worker_id", None),
-            )
-            if target is None:
-                continue
-            pending_workers.remove(target)
+        for job, target in pending:
             task = self._build_task(job, target)
             if not self._start_job(job.id, target.id):
                 continue  # 抢占失败（并发写），下一轮重试

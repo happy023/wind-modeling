@@ -952,7 +952,7 @@ def test_contract_full_flow(cli: ModuleType, capsys, home: Path, monkeypatch, pl
         row = JobRepository().get(session, job_id)
         assert row is not None
         assert row.submitted_by.startswith("cli@") and row.label == "Bar、Foo", "默认标签取前两个文件名"
-        assert row.owner_user_id is None, "CLI 以游客身份提交，任务进游客池"
+        assert row.owner_user_id.startswith("g:"), "CLI 游客任务应绑定独立身份"
     stored = sorted(
         item["rel_path"] for item in client.get(f"/api/v1/jobs/{job_id}").json()["files"] if item["role"] == "input"
     )
@@ -1021,3 +1021,10 @@ def test_contract_rejections_come_from_real_server(cli: ModuleType, capsys, home
     assert code == 4 and err["error"]["status"] == 403 and "登录用户" in err["error"]["hint"]
     code, _, err, _ = run(cli, capsys, HUB + ["cancel", admin_job, "--yes", "--force"])
     assert code == 4 and err["error"]["status"] == 403
+
+
+def test_guest_cookie_per_origin(cli, home):
+    token = cli._guest_cookie("https://hub.test/api/v1/jobs")
+    assert token == cli._guest_cookie("https://hub.test/api/v1/jobs/1")
+    assert token != cli._guest_cookie("http://hub.test/api/v1/jobs")
+    assert token != cli._guest_cookie("https://another.test/api/v1/jobs")

@@ -93,10 +93,9 @@ class JobService:
         offset: int = 0,
     ) -> dict:
         owner_user_id = None
-        guest_only = False
         if actor is not None and not actor.is_admin:
             if actor.role == "guest":
-                guest_only = True
+                owner_user_id = actor.guest_owner or "g:invalid"
             else:
                 owner_user_id = actor.user_id
         with self._db.read_session() as session:
@@ -105,7 +104,6 @@ class JobService:
                 statuses=statuses,
                 requested_version=requested_version,
                 owner_user_id=owner_user_id,
-                guest_only=guest_only,
                 keyword=keyword,
                 limit=limit,
                 offset=offset,
@@ -116,16 +114,19 @@ class JobService:
                 statuses=statuses,
                 requested_version=requested_version,
                 owner_user_id=owner_user_id,
-                guest_only=guest_only,
+                keyword=keyword,
             )
             return {"items": items, "total": total, "limit": limit, "offset": offset}
 
-    def ensure_accessible(self, job_id: str, actor: Actor) -> dict:
+    def ensure_accessible(self, job_id: str, actor: Actor) -> Optional[dict]:
         """可读则返回任务；无权则返回 None（调用方转 403）；不存在抛 JobNotFound。"""
-        payload = self.get(job_id)
-        if not actor.can_see_job(payload.get("owner_user_id")):
-            return None  # type: ignore[return-value]
-        return payload
+        with self._db.read_session() as session:
+            row = self.jobs.get(session, job_id)
+            if row is None:
+                raise JobNotFound(job_id)
+            if not actor.can_see_job(row.owner_user_id):
+                return None
+            return job_to_dict(row, worker=row.worker)
 
     def delete_terminal(self, job_id: str, *, settings) -> dict:
         """硬删终态任务（DB + 磁盘）；调用方须已校验 admin。
@@ -166,7 +167,7 @@ class JobService:
             if row is None:
                 raise JobNotFound(job_id)
             positions = self.jobs.queue_positions(
-                session, requested_version=row.requested_version
+                session, preferred_worker_id=row.preferred_worker_id
             )
             position = positions.get(job_id, 0)
             ahead = max(0, position - 1)

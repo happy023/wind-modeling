@@ -6,13 +6,13 @@ Turn “pull a Windchill model” into an online service with **version choice, 
 
 - **Recommended: Offline modeling worker (`kind: local`)**: Hub runs a local offline toolkit (no VM / SSH / Agent). Upload `.java` → produce class / ClassInfo / SQL, with full progress and results on the job detail page
 - **Versioned workers**: Submitting a job **requires picking a modeling machine** (and its Windchill version). The scheduler dispatches only to that node; if it is busy or offline, the job waits — it is never reassigned to another machine
-- **Queue instead of reject**: Windchill itself does not support concurrent modeling; jobs on the same machine queue automatically. A second online machine can run in parallel
+- **Queue instead of reject**: Local workers use configurable concurrency. Each SSH or Agent worker runs one job at a time.
 - **Two more worker types** (when you need a full Windchill environment):
   - **Hub SSH**: Platform SSHs into the machine; credentials live in `modeling.servers.yaml`
   - **Self-hosted Agent**: A script on the modeling machine opens a reverse WebSocket to the Hub — good for NAT / private networks, **credentials never leave the machine**
 - **Visible progress**: Live logs, reconnect catch-up, four-step pipeline, online result preview and ZIP download
 - **Persistence**: Jobs, logs, workers, and audit timeline are stored (SQLite by default; switch to PostgreSQL / MySQL without pain)
-- **Guest / login / admin**: Guests share a task pool; logged-in users see only their jobs and get queue priority; admins see everything, can monitor/delete jobs, and issue Agent pairing codes (`WIND_MODELING_BOOTSTRAP_ADMIN` seeds the first admin; invite-link registration)
+- **Guest / login / admin**: Guest jobs are private to the browser cookie; logged-in users see only their jobs and get queue priority; admins see everything, can monitor/delete jobs, and issue Agent pairing codes (`WIND_MODELING_BOOTSTRAP_ADMIN` seeds the first admin; invite-link registration)
 
 ```
 Browser ──HTTP/WS──▶  Hub (this platform)  ──local call──▶  Offline toolkit (recommended, kind=local)
@@ -39,27 +39,8 @@ Job detail example (finished run on “Cloud WC11 Offline Modeling Machine” �
 
 ![Offline modeling job detail: four-step pipeline, generated results, and live logs](docs/images/offline-modeling-task.png)
 
-**Config example** (copy `modeling.servers.example.yaml`, uncomment, and fix the path):
+Copy modeling.servers.example.yaml next to the vm directory. Set JAVA8_HOME for WC 10.2 and 11.0 and JAVA11_HOME for 12.1. Linux needs Bash, unzip and bubblewrap. Each local job runs in its own temporary directory. Set concurrency per worker (default 1). Relative paths resolve from the YAML directory.
 
-```yaml
-default: local-wc11
-
-servers:
-  local-wc11:
-    kind: local
-    label: "Cloud WC11 Offline Modeling Machine"   # shown on workbench / job detail
-    toolkit_root: D:/vm/windchill-model-toolkit-11   # Linux e.g. /opt/wc11-offline
-    wc_versions: ["11.0"]
-    concurrency: 1
-    enabled: true
-```
-
-Notes:
-
-- `toolkit_root` is required; no `host` / `user` / `password`
-- Health probe checks the toolkit entrypoint, `windchill/bin/tools.xml`, and the bundled JDK
-- One job per machine; the same `toolkit_root` also uses a file lock to avoid directory conflicts from duplicate config
-- Multiple versions = multiple toolkit dirs → multiple yaml entries → multiple offline workers
 - On the workbench, **pick that machine**; if it is busy/offline, wait — no reassignment to another node
 
 ---

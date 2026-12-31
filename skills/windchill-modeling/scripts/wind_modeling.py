@@ -23,6 +23,7 @@ import json
 import os
 import re
 import secrets
+import hashlib
 import shutil
 import sys
 import time
@@ -86,7 +87,7 @@ EXIT_BY_STATUS = {
     "canceled": EXIT_CANCELED,
 }
 
-#: 需要登录身份、或资源不属于游客池的状态码：不是「命令写错了」，改命令也没用
+#: 需要登录身份、或资源不属于当前访客范围的状态码：不是「命令写错了」，改命令也没用
 _ACCESS_STATUSES = (401, 403, 404)
 #: 请求本身有问题：改命令或改输入
 _BAD_REQUEST_STATUSES = (400, 422)
@@ -97,7 +98,7 @@ _HINTS = {
     "upload_rejected": "只接受 .java 文件，且受文件数与大小限制；wind_modeling whoami 可查看平台上限",
     "no_model_classes": "源码须同时含 package 与 class/interface/enum 声明；检查是否传错了文件",
     "encoding_mismatch": "所有源码须统一为 UTF-8 或统一为 GBK，不能混传",
-    "job_not_found": "任务不存在，或属于登录用户（游客看不到）；wind_modeling jobs --all 查看游客池",
+    "job_not_found": "任务不存在，或属于登录用户（游客看不到）；wind_modeling jobs --all 查看当前访客范围",
     "job_state_error": "任务当前状态不允许该操作；wind_modeling get <id> 查看状态",
     "no_results": "任务还没有可下载的产物（未成功或文件不存在）",
     "rate_limited": "操作过于频繁，稍后再试",
@@ -105,7 +106,7 @@ _HINTS = {
 
 _STATUS_HINTS = {
     401: "该操作需要登录身份；CLI 目前只支持游客模式，请在网页端操作",
-    403: "无权访问：该资源属于登录用户，游客身份只能访问游客池里的任务",
+    403: "无权访问：该资源属于登录用户，游客身份只能访问当前访客范围里的任务",
     404: "地址或资源不存在；确认平台地址指向 Hub 根路径（含反向代理子路径），而不是 /app、/docs 页面",
     429: "操作过于频繁，稍后再试",
 }
@@ -225,7 +226,7 @@ def _history_path() -> Path:
 def load_history() -> List[Dict[str, Any]]:
     """本机提交过的任务，最新的在前；文件缺失或损坏都当作没有记录。
 
-    游客池由所有人共享，平台没有「我的任务」的概念——靠这份记录区分本机提交的与别人的。
+    游客凭据按平台地址保存——靠这份记录区分本机提交的与别人的。
     """
     raw = _read_json(_history_path())
     if not isinstance(raw, list):
@@ -406,6 +407,29 @@ class Response(object):
         self.body = body
 
 
+def _guest_cookie(url: str) -> str:
+    """每个服务地址独立保存访客凭据，跨 CLI 进程复用。"""
+    parts = urllib.parse.urlsplit(url)
+    origin = parts.scheme + "://" + parts.netloc
+    key = hashlib.sha256(origin.encode()).hexdigest()
+    directory = config_path().parent / "guests"
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = directory / key
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        for _ in range(10):
+            value = path.read_text(encoding="ascii").strip()
+            if re.fullmatch(r"[A-Za-z0-9_-]{43}", value):
+                return value
+            time.sleep(0.02)
+        raise OSError("访客凭据损坏，请检查 " + str(path))
+    value = secrets.token_urlsafe(32)
+    with os.fdopen(fd, "w", encoding="ascii") as stream:
+        stream.write(value)
+    return value
+
+
 def urllib_transport(
     method: str,
     url: str,
@@ -414,6 +438,7 @@ def urllib_transport(
     timeout: float = HTTP_TIMEOUT,
 ) -> Response:
     request = urllib.request.Request(url, data=body, method=method, headers=headers)
+    request.add_unredirected_header("Cookie", "wm_guest=" + _guest_cookie(url))
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return Response(
@@ -1004,10 +1029,10 @@ def _download(client: HubClient, job_id: str, out: Optional[str], overwrite: boo
 
 
 def _require_known(job_id: str, force: bool) -> None:
-    """游客池由所有人共享：默认只允许改本机提交过的任务。"""
+    """游客按客户端隔离：默认只允许改本机提交过的任务。"""
     if not force and job_id not in known_job_ids():
         raise usage_error(
-            "该任务不是本机提交的（游客池由所有人共享）",
+            "该任务不是本机提交的（游客按客户端隔离）",
             code="not_local_job",
             hint="确认要操作别人的任务请加 --force；取消另需 --yes",
         )
@@ -1238,7 +1263,7 @@ def cmd_jobs(args: argparse.Namespace) -> int:
         except HubError as exc:
             if exc.exit_code != EXIT_FORBIDDEN:
                 raise
-            # 任务已不属于游客池（或已被删除）：留个占位，不让整个列表失败
+            # 任务已不属于当前访客范围（或已被删除）：留个占位，不让整个列表失败
             items.append(
                 {"id": entry["id"], "status": "inaccessible", "label": entry.get("label", ""), "local": True}
             )
@@ -1248,7 +1273,7 @@ def cmd_jobs(args: argparse.Namespace) -> int:
         items.append(_decorated(client, job, known=known))
     payload: Dict[str, Any] = {"scope": "local", "items": items}
     if not items and not statuses:
-        payload["hint"] = "本机还没有提交记录；wind_modeling jobs --all 查看整个游客池"
+        payload["hint"] = "本机还没有提交记录；wind_modeling jobs --all 查看当前访客的全部任务"
     emit(payload, pretty=_pretty(args))
     return EXIT_OK
 
@@ -1499,8 +1524,8 @@ def build_parser() -> "JsonArgumentParser":
         help=f"最长等待秒数，超时退出码 3（默认 {int(DEFAULT_WAIT_TIMEOUT)}；0 = 只查一次）",
     )
 
-    jobs = _sub(sub, "jobs", cmd_jobs, help="列出本机提交过的任务（--all：整个游客池）")
-    jobs.add_argument("--all", action="store_true", help="列整个游客池（所有人共享）")
+    jobs = _sub(sub, "jobs", cmd_jobs, help="列出本机提交过的任务（--all：当前访客的全部任务）")
+    jobs.add_argument("--all", action="store_true", help="列当前访客的全部任务（当前凭据可见）")
     jobs.add_argument("--status", default="", help="逗号分隔：queued,running,succeeded…")
     jobs.add_argument("--limit", type=int, default=20)
 

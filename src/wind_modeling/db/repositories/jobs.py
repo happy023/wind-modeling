@@ -160,6 +160,7 @@ class JobRepository:
         requested_version: Optional[str] = None,
         owner_user_id: Optional[str] = None,
         guest_only: bool = False,
+        keyword: Optional[str] = None,
     ) -> int:
         stmt = select(func.count()).select_from(JobRow)
         values = [s.value if isinstance(s, JobStatus) else str(s) for s in (statuses or [])]
@@ -171,6 +172,9 @@ class JobRepository:
             stmt = stmt.where(JobRow.owner_user_id.is_(None))
         elif owner_user_id is not None:
             stmt = stmt.where(JobRow.owner_user_id == owner_user_id)
+        if keyword:
+            like = f"%{keyword.strip()}%"
+            stmt = stmt.where(JobRow.id.like(like) | JobRow.label.like(like) | JobRow.submitted_by.like(like))
         return int(session.scalar(stmt) or 0)
 
     def counts_by_status(self, session: Session) -> dict[str, int]:
@@ -193,24 +197,30 @@ class JobRepository:
         session: Session,
         *,
         requested_version: Optional[str] = None,
+        preferred_worker_id: Optional[str] = None,
+        offset: int = 0,
         limit: int = 20,
     ) -> list[JobRow]:
         """取队首若干排队任务：优先级高者先，同优先级按入队时间。"""
         stmt = select(JobRow).where(JobRow.status == JobStatus.QUEUED.value)
+        if preferred_worker_id:
+            stmt = stmt.where(JobRow.preferred_worker_id == preferred_worker_id)
         if requested_version:
             stmt = stmt.where(
                 JobRow.requested_version == normalize_version_request(requested_version)
             )
         stmt = stmt.order_by(
             JobRow.priority.desc(), JobRow.enqueue_ms.asc(), JobRow.id.asc()
-        ).limit(max(1, int(limit)))
+        ).offset(offset).limit(max(1, int(limit)))
         return list(session.scalars(stmt))
 
     def queue_positions(
-        self, session: Session, *, requested_version: Optional[str] = None
+        self, session: Session, *, preferred_worker_id: Optional[str] = None, requested_version: Optional[str] = None
     ) -> dict[str, int]:
         """每个排队任务的队列位置（1 = 下一个执行）。"""
         stmt = select(JobRow.id).where(JobRow.status == JobStatus.QUEUED.value)
+        if preferred_worker_id:
+            stmt = stmt.where(JobRow.preferred_worker_id == preferred_worker_id)
         if requested_version:
             stmt = stmt.where(
                 JobRow.requested_version == normalize_version_request(requested_version)

@@ -60,6 +60,7 @@ class ModelingServer:
     wt_home: str
     label: str = ""
     kind: str = "ssh"  # ssh | local
+    java_home: str = ""
     toolkit_root: str = ""  # local：离线工具包根目录
     port: int = 22
     timeout: int = 60
@@ -188,7 +189,7 @@ def _load_yaml(path: Path) -> dict[str, Any]:
     return data
 
 
-def _parse_server(sid: str, raw: dict[str, Any]) -> ModelingServer:
+def _parse_server(sid: str, raw: dict[str, Any], base: Path) -> ModelingServer:
     kind = str(raw.get("kind") or "ssh").strip().lower() or "ssh"
     if kind not in _MANAGED_KINDS:
         raise ValueError(f"servers.{sid}.kind 须为 ssh 或 local，收到: {kind!r}")
@@ -203,7 +204,8 @@ def _parse_server(sid: str, raw: dict[str, Any]) -> ModelingServer:
         toolkit_root = str(raw.get("toolkit_root") or "").strip()
         if not toolkit_root:
             raise ValueError(f"servers.{sid}（kind=local）缺少字段: toolkit_root")
-        toolkit_path = Path(toolkit_root).expanduser()
+        toolkit_path = (base / Path(os.path.expandvars(toolkit_root)).expanduser()).resolve()
+        java = os.path.expandvars(str(raw.get("java_home") or "").strip())
         wt_home = str(raw.get("wt_home") or "").strip() or str(toolkit_path / "windchill")
         os_name = str(raw.get("os") or "windows").strip().lower() or "windows"
         version_hint = f"{toolkit_root} {wt_home}"
@@ -216,6 +218,7 @@ def _parse_server(sid: str, raw: dict[str, Any]) -> ModelingServer:
             password="",
             wt_home=wt_home,
             toolkit_root=str(toolkit_path),
+            java_home=str((base / Path(java).expanduser()).resolve()) if java else "",
             port=0,
             timeout=timeout,
             os=os_name,
@@ -276,7 +279,7 @@ def load_servers(path: str | Path | None = None) -> ServersFile:
     for sid, body in raw_servers.items():
         if not isinstance(body, dict):
             raise ValueError(f"{resolved}: servers.{sid} 须为 mapping")
-        servers[str(sid)] = _parse_server(str(sid), body)
+        servers[str(sid)] = _parse_server(str(sid), body, resolved.parent)
     default = data.get("default")
     default_s = str(default).strip() if default else None
     if default_s and default_s not in servers and servers:

@@ -129,7 +129,7 @@ class WorkerCapabilities:
     wc_versions: Tuple[str, ...] = ("*",)
     os: str = "linux"
     wt_home: str = ""
-    concurrency: int = 1  # Windchill 自身不支持并发，默认 1
+    concurrency: int = 1  # 仅 local 支持配置并发
 
     def supports(self, requested_version: Optional[str]) -> bool:
         return version_matches(self.wc_versions, requested_version)

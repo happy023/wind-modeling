@@ -4,17 +4,17 @@
 
 把「拉 Windchill 模型」这件事变成一个**多版本可选、多人并发、排队有序、过程可见**的在线服务。
 
-[Windchill 12.1 独立离线工具包](vm/windchill-model-toolkit-12/README.md#jdk-版本) 的 JDK 由使用者在仓库外安装。推荐 Oracle JDK 11.0.19+9-LTS-224（Windows x64），与虚拟机版本一致。下文旧版建模机的捆绑 JDK 要求不适用于此工具包。
+[Windchill 12.1 独立离线工具包](vm/windchill-model-toolkit-12/README.md#jdk-版本) 的 JDK 由使用者在仓库外安装。推荐 Oracle JDK 11.0.19+9-LTS-224（Windows x64），与虚拟机版本一致。
 
 - **主推：离线建模机（`kind: local`）**：Hub 本机直接调离线工具包（无需虚拟机 / SSH / Agent），上传 `.java` → 生成 class / ClassInfo / SQL，过程与结果全在任务详情页可见
 - **多版本建模机**：提交任务时**必须指定**建模机（及对应 Windchill 版本），调度器只派给该节点；忙碌或离线则等待，不改派其它机
-- **排队而非拒绝**：Windchill 本身不支持并发，同一台机器的任务自动排队；有第二台在线机器就并行跑
+- **排队而非拒绝**：离线节点可配置并发数，SSH 和 Agent 每台同时运行一个任务。满载后在所选节点排队
 - **另两种节点接入**（有完整 Windchill 环境时再用）：
   - **Hub 直连（ssh）**：平台主动 SSH 到建模机，凭据写在 `modeling.servers.yaml`
   - **自建 Agent**：建模机上跑脚本，反向 WebSocket 连回平台 —— 适合内网 / NAT，**凭据不出本机**
 - **过程可见**：实时日志、断线补发不丢字、四步流水线进度、结果在线预览与打包下载
 - **可持久化**：任务、日志、节点、审计时间线全部入库（默认 SQLite，可无痛切 PostgreSQL / MySQL）
-- **登录 / 游客 / 管理员**：游客共用任务池；登录用户只看自己的任务且排队优先；管理员看全部、监控删任务、发 Agent 注册码（`WIND_MODELING_BOOTSTRAP_ADMIN` 种子首个管理员，邀请链接注册）
+- **登录 / 游客 / 管理员**：游客按浏览器 Cookie 隔离；登录用户只看自己的任务且排队优先；管理员看全部、监控删任务、发 Agent 注册码（`WIND_MODELING_BOOTSTRAP_ADMIN` 种子首个管理员，邀请链接注册）
 
 ```
 浏览器 ──HTTP/WS──▶  Hub（本平台）  ──本机调用──▶  离线工具包（主推，kind=local）
@@ -41,42 +41,31 @@
 
 ![离线建模机任务详情：四步流水线、生成结果与实时日志](docs/images/offline-modeling-task.png)
 
-**配置示例**（复制 `modeling.servers.example.yaml` 后取消注释并改路径）：
+仓库已包含三个版本的 runtime.zip 及双平台脚本。先按[部署说明](docs/DEPLOY.md)安装外部 JDK。示例配置默认启用三台离线节点，以下为其中一台。
 
 ```yaml
 default: local-wc11
-
 servers:
   local-wc11:
     kind: local
-    label: "云端 WC11 离线建模机"   # 工作台 / 任务详情里显示的名称
-    toolkit_root: D:/vm/windchill-model-toolkit-11   # Linux 例：/opt/wc11-offline
+    label: "WC 11.0"
+    toolkit_root: ./vm/windchill-model-toolkit-11
+    java_home: "${JAVA8_HOME}"
     wc_versions: ["11.0"]
     concurrency: 1
-    enabled: true
-  # local-wc102:                      # 多版本再加一条
-  #   kind: local
-  #   label: "云端 WC10.2 离线建模机"
-  #   toolkit_root: /opt/wc102-offline
-  #   wc_versions: ["10.2"]
 ```
 
-要点：
-
-- 必填 `toolkit_root`；不需要 `host` / `user` / `password`
-- 健康探测检查工具包入口与 `windchill/bin/tools.xml`、捆绑 JDK 是否齐全（Linux 目录名必须是 `jdk1.8`）
-- Linux Hub 走 `linux_toolkit.py`（`bwrap`），传给 ant 的是 `-Dclass.encoding=`（不是 `-Dencoding`）
-- 一机一任务；同一 `toolkit_root` 另有文件锁，避免配置重复指向时目录冲突
-- 多版本 = 多个工具包目录 → yaml 多条 → 多台「离线建模机」
+- 路径相对于 YAML 所在目录解析。java_home 可直接填目录，也可省略并使用 JAVA_HOME 或 PATH。
+- 每个任务在系统临时目录中单独解压和编译，产物按任务保存。用 concurrency 设置单节点上限，默认 1。
 - 提交时在工作台**选定该机**；忙碌/离线则等待，不会改派到其它节点
 - 源码编码按任务自动识别 utf-8 / gbk（同单不可混传）
 
 ---
 
-## 30 秒跑起来
+## 启动平台
 
 ```bash
-# 1. 安装（Python 3.10+）
+# 1. 安装（Python 3.10+，先设置 JAVA8_HOME / JAVA11_HOME，Linux 安装 unzip 和 bubblewrap）
 pip install -e ".[server]"
 
 # 2. 登记建模机（复制示例；主推先配 kind: local 的离线工具包）

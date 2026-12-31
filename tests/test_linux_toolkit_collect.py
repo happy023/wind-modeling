@@ -59,7 +59,6 @@ def test_optional_sql_for_unpersistable(tmp_path: Path, monkeypatch: pytest.Monk
             return False
 
     monkeypatch.setattr(lt.tempfile, "TemporaryDirectory", _FakeTmp)
-    monkeypatch.setattr(lt, "_sweep_stale_worktrees", lambda root: None)
     monkeypatch.setattr(lt, "_install_sigterm_handler", lambda: None)
 
     # cp -a 被 fake_run 之外的第一次 subprocess.run 调用；一并吞掉

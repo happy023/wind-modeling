@@ -83,6 +83,7 @@ class WorkerOut(_Base):
     enabled: bool = True
     capabilities: dict = Field(default_factory=dict)
     current_job_id: Optional[str] = None
+    running_count: int = 0
     last_heartbeat: Optional[str] = None
     stats: dict = Field(default_factory=dict)
     source_key: str = ""

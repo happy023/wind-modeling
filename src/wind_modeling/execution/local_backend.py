@@ -1,7 +1,4 @@
-"""本机离线工具包执行后端：Hub 调 ``modeling.ps1``，把 ``dist\\`` 拷入任务结果目录。
-
-与 SSH / Agent 共用调度与下载契约；不走 ``ModelingRunner`` 四步 SSH 流水线。
-"""
+"""本机离线建模。每次执行使用独立临时目录，兼容已展开的旧包。"""
 
 from __future__ import annotations
 
@@ -12,6 +9,7 @@ import shutil
 import sys
 import subprocess
 import threading
+import tempfile
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -23,29 +21,6 @@ from .backend import ExecutionCallbacks, ExecutionTask
 __all__ = ["LocalExecutionBackend", "toolkit_is_ready"]
 
 _WINDOWS = os.name == "nt"
-_LOCK_NAME = ".wm-busy.lock"
-
-
-def _pid_alive(pid: int) -> bool:
-    """跨平台判活。注意：Windows 上 os.kill(pid, 0) 会真杀进程，禁用。"""
-    if pid <= 0:
-        return False
-    if _WINDOWS:
-        import ctypes
-
-        kernel32 = ctypes.windll.kernel32
-        handle = kernel32.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
-        if not handle:
-            return False
-        kernel32.CloseHandle(handle)
-        return True
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
 
 
 def _terminate_tree(proc: subprocess.Popen) -> None:
@@ -76,11 +51,36 @@ def _terminate_tree(proc: subprocess.Popen) -> None:
             proc.terminate()
 
 
-def toolkit_is_ready(toolkit_root: str | Path) -> tuple[bool, str]:
+def toolkit_is_ready(toolkit_root: str | Path, java_home: str = "") -> tuple[bool, str]:
     """本机工具包是否可执行（路径齐全）。按宿主平台检查入口。"""
     root = Path(toolkit_root)
     if not root.is_dir():
         return False, f"工具包目录不存在: {root}"
+    if (root / "runtime.zip").is_file():
+        script = root / ("modeling.ps1" if _WINDOWS else "modeling.sh")
+        if not script.is_file():
+            return False, f"缺少入口 {script}"
+        home = java_home or os.environ.get("JAVA_HOME")
+        javac = shutil.which("javac")
+        if not home and javac:
+            home = str(Path(javac).resolve().parent.parent)
+        if not home or not all((Path(home) / "bin" / (name + (".exe" if _WINDOWS else ""))).is_file()
+                               for name in ("java", "javac")):
+            return False, "请安装完整 JDK 并配置 java_home 或 JAVA_HOME"
+        release = Path(home) / "release"
+        if release.is_file():
+            version = re.search(r'JAVA_VERSION="([^"]+)"', release.read_text(errors="replace"))
+            if version:
+                major = version[1].removeprefix("1.").split(".")[0]
+                expected = {"10.2": ("7", "8"), "11": ("8",), "12": ("11",)}
+                allowed = expected.get(root.name.removeprefix("windchill-model-toolkit-"))
+                if allowed and major not in allowed:
+                    return False, f"需要 JDK {' 或 '.join(allowed)}，当前为 {version[1]}"
+        if not _WINDOWS:
+            for binary in ("bash", "unzip", "bwrap"):
+                if not shutil.which(binary):
+                    return False, f"缺少 {binary}"
+        return True, ""
     script = root / ("modeling.ps1" if _WINDOWS else "windchill/ant/bin/ant")
     if not script.is_file():
         return False, f"缺少建模入口: {script}"
@@ -129,9 +129,9 @@ def _validate_dist(dist: Path) -> Optional[str]:
         return f"产物目录不存在: {dist}"
     texts = [p.name for p in dist.rglob("*") if p.is_file()]
     if not any(name.endswith("ClassInfo.ser") for name in texts):
-        return "dist 中缺少 ClassInfo.ser"
+        return "产物中缺少 ClassInfo.ser"
     if not any(name.startswith("create_") and name.endswith(".sql") for name in texts):
-        return "dist 中缺少 create_*_Table.sql"
+        return "产物中缺少 create_*_Table.sql"
     return None
 
 
@@ -139,7 +139,8 @@ class _JobHandle:
     def __init__(self) -> None:
         self.cancel = threading.Event()
         self.proc: Optional[subprocess.Popen] = None
-        self.lock_file = None
+        self.java_home = ""
+        self.legacy_root: Optional[Path] = None
 
 
 class LocalExecutionBackend:
@@ -190,6 +191,17 @@ class LocalExecutionBackend:
             return job_id in self._running
 
     def _execute(self, task: ExecutionTask, handle: _JobHandle) -> None:
+        try:
+            with tempfile.TemporaryDirectory(prefix="wm-") as directory:
+                self._run_job(task, handle, Path(directory))
+        except OSError as exc:
+            if self.is_running(task.job_id):
+                self._forget(task.job_id)
+                self._fail(task, f"无法创建工作目录: {exc}", JobStep.PREPARE)
+            else:
+                self._log(f"任务 {task.job_id} 临时目录清理失败: {exc}")
+
+    def _run_job(self, task: ExecutionTask, handle: _JobHandle, work: Path) -> None:
         step = JobStep.PREPARE
         try:
             server = self._resolve_server(task.worker_id)
@@ -203,12 +215,10 @@ class LocalExecutionBackend:
 
             self._callbacks.on_step(task.job_id, JobStep.PREPARE)
             self._emit(task, "info", f"校验本机工具包: {toolkit_root}", JobStep.PREPARE)
-            ok, reason = toolkit_is_ready(toolkit_root)
+            handle.java_home = getattr(server, "java_home", "")
+            ok, reason = toolkit_is_ready(toolkit_root, handle.java_home)
             if not ok:
                 self._fail(task, reason, JobStep.PREPARE)
-                return
-            if not self._acquire_lock(toolkit_root, handle):
-                self._fail(task, f"工具包忙碌中（已被其它任务占用）: {toolkit_root}", JobStep.PREPARE)
                 return
             if handle.cancel.is_set():
                 self._fail(task, "任务已取消", JobStep.PREPARE)
@@ -233,7 +243,29 @@ class LocalExecutionBackend:
             step = JobStep.GENERATE
             self._callbacks.on_step(task.job_id, JobStep.GENERATE)
             self._emit(task, "info", "运行离线建模 …", JobStep.GENERATE)
-            error = self._run_modeling(toolkit_root, java_files, task, handle)
+            portable = (toolkit_root / "runtime.zip").is_file()
+            if portable:
+                script = "modeling.ps1" if _WINDOWS else "modeling.sh"
+                content = (toolkit_root / script).read_bytes()
+                (work / script).write_bytes(content.replace(b"\r\n", b"\n"))
+                shutil.copyfile(toolkit_root / "runtime.zip", work / "runtime.zip")
+                encoding = (task.extra or {}).get("encoding") or "utf-8"
+                if encoding.lower() in ("utf-8", "utf8"):
+                    encoding = "utf-8-sig"
+                inputs = []
+                for i, source in enumerate(java_files):
+                    target = work / "inputs" / str(i) / source.name
+                    target.parent.mkdir(parents=True)
+                    target.write_bytes(source.read_bytes().decode(encoding).encode("utf-8"))
+                    inputs.append(target)
+                java_files = inputs
+            elif _WINDOWS:
+                for name in ("windchill", "jdk1.8"):
+                    shutil.copytree(toolkit_root / name, work / name)
+                shutil.copyfile(toolkit_root / "modeling.ps1", work / "modeling.ps1")
+            else:
+                handle.legacy_root = toolkit_root.resolve()
+            error = self._run_modeling(work, java_files, task, handle)
             if error:
                 self._fail(task, error, JobStep.GENERATE)
                 return
@@ -243,7 +275,7 @@ class LocalExecutionBackend:
 
             step = JobStep.COLLECT
             self._callbacks.on_step(task.job_id, JobStep.COLLECT)
-            dist = toolkit_root / "dist"
+            dist = work / ("output" if portable else "dist")
             bad = _validate_dist(dist)
             if bad:
                 self._fail(task, bad, JobStep.COLLECT)
@@ -257,7 +289,6 @@ class LocalExecutionBackend:
             self._callbacks.on_log(task.job_id, "error", f"执行异常: {exc}", step.value)
             self._callbacks.on_finished(task.job_id, ok=False, error=str(exc), step=step.value)
         finally:
-            self._release_lock(handle)
             self._forget(task.job_id)
 
     def _run_modeling(
@@ -273,6 +304,8 @@ class LocalExecutionBackend:
             # PositionalParameterNotFound；改用 -Command 显式传 -ModelJava @(...).
             files_literal = ", ".join(_ps_single_quoted(path) for path in java_files)
             command = f"& {_ps_single_quoted(script)} -ModelJava @({files_literal})"
+            if handle.java_home and (toolkit_root / "runtime.zip").exists():
+                command += f" -JDK {_ps_single_quoted(handle.java_home)}"
             cmd = [
                 "powershell.exe",
                 "-NoProfile",
@@ -281,14 +314,20 @@ class LocalExecutionBackend:
                 "-Command",
                 command,
             ]
+        elif handle.legacy_root is None:
+            cmd = ["bash", "modeling.sh"]
+            if handle.java_home:
+                cmd.extend(["--jdk", handle.java_home])
+            cmd.extend(map(str, java_files))
         else:
             encoding = str((task.extra or {}).get("encoding") or "utf-8")
             cmd = [
                 sys.executable,
                 str(Path(__file__).with_name("linux_toolkit.py")),
+                str(handle.legacy_root),
                 "--encoding",
                 encoding,
-                *map(str, java_files),
+                *(str(p.resolve()) for p in java_files),
             ]
         try:
             proc = subprocess.Popen(
@@ -324,56 +363,6 @@ class LocalExecutionBackend:
         if code != 0:
             return f"离线建模失败（退出码 {code}）"
         return None
-
-    def _acquire_lock(self, toolkit_root: Path, handle: _JobHandle) -> bool:
-        lock_path = toolkit_root / _LOCK_NAME
-        for attempt in (1, 2):
-            try:
-                # exclusive create：已存在则失败
-                handle.lock_file = open(lock_path, "x", encoding="utf-8")
-                handle.lock_file.write(f"pid={os.getpid()}\n")
-                handle.lock_file.flush()
-                return True
-            except FileExistsError:
-                # 崩溃残留锁（kill -9/OOM/断电时 finally 不执行）：
-                # 锁内 pid 已死则接管，避免工具包永久「忙碌」
-                if attempt == 1 and self._lock_is_stale(lock_path):
-                    continue
-                return False
-            except OSError:
-                return False
-        return False
-
-    @staticmethod
-    def _lock_is_stale(lock_path: Path) -> bool:
-        try:
-            text = lock_path.read_text(encoding="utf-8")
-        except OSError:
-            return False
-        match = re.search(r"pid=(\d+)", text)
-        if not match:
-            return True  # 无 pid 信息的锁视为陈旧
-        pid = int(match.group(1))
-        if pid == os.getpid() or _pid_alive(pid):
-            return False
-        with contextlib.suppress(OSError):
-            lock_path.unlink()
-        return True
-
-    def _release_lock(self, handle: _JobHandle) -> None:
-        lock_file = handle.lock_file
-        handle.lock_file = None
-        if lock_file is None:
-            return
-        path = Path(lock_file.name)
-        try:
-            lock_file.close()
-        except OSError:
-            pass
-        try:
-            path.unlink(missing_ok=True)
-        except OSError:
-            pass
 
     def _emit(self, task: ExecutionTask, level: str, message: str, step: JobStep) -> None:
         self._callbacks.on_log(task.job_id, level, message, step.value)

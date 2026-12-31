@@ -1,20 +1,31 @@
 # 部署与运维
 
-## 1. 最小部署
+## 1. 从仓库部署离线建模
 
-```bash
-# 服务器上（Linux / Windows 均可）
-pip install "wind-modeling[server]"
+在仓库根目录操作，使用 Python 3.10+ 独立虚拟环境。三个 vm 子目录分别提供 runtime.zip、modeling.ps1 和 modeling.sh，无须手动解压。JDK 单独安装，需包含 javac。
 
+| 节点 | 推荐 64 位 JDK | 环境变量 |
+|---|---|---|
+| 10.2 | Corretto 8u462，复现旧版字节码可单独指定 7u72 | JAVA8_HOME |
+| 11.0 | Corretto 8u462 | JAVA8_HOME |
+| 12.1 | Oracle 11.0.19+9-LTS-224 | JAVA11_HOME |
+
+设置上表变量指向 JDK 根目录，或在 YAML 中将 java_home 替换为实际路径。服务进程也要能读到这些变量。Windows 使用 PowerShell 5.1，Linux 安装 Bash 4+、unzip、bubblewrap 并允许服务用户创建用户命名空间。对外提供服务时建议使用 Linux 沙箱。Windows 只接受可信源码，独立目录不提供操作系统级隔离。
+
+~~~bash
+python -m pip install -e ".[server]"
+# 首次部署复制配置，PowerShell 使用 Copy-Item
 cp modeling.servers.example.yaml modeling.servers.yaml
-$EDITOR modeling.servers.yaml          # 填 host / 密码 / wt_home / wc_versions
+wind-modeling-server --host 127.0.0.1 --port 8080
+~~~
 
-wind-modeling-server --host 0.0.0.0 --port 8080
-```
+访问 http://127.0.0.1:8080，选择指定节点，上传对应 examples/ExampleItem.java。下载 ZIP 检查生成源码、class、ClassInfo.ser 和建表 SQL。排障时检查 JDK 版本、临时目录空间和 bwrap 权限。仅需部分版本时删除其余配置，并调整 default。
 
-首次启动会自动创建 `data/`（数据库、上传件、结果、日志）并同步建模机清单。
+路径相对 YAML 目录。每个 local 节点 concurrency 默认 1，设为 2 后重启单实例 Hub 即可同时执行两个任务。每个任务使用独立临时目录，按并发总数预留解压空间与 JVM 内存。超额任务等待原节点。SSH 和 Agent 保持串行。重启前先等在途任务完成，升级前备份 data 和 YAML。旧版 Linux 展开目录仍可用，历史 dist 需由管理员核对后自行清理。
 
-### Agent 分发（部署必做）
+首次启动自动创建 data 目录并同步节点。若只使用本机离线建模，可跳过 Agent 分发。
+
+### Agent 分发（使用 Agent 时）
 
 用户侧「下载 Agent」打出带 `config.json` 的 Windows zip；Linux/Mac 走「源码自编译」包。部署时至少准备 Windows exe + 源码 zip：
 
@@ -147,7 +158,7 @@ tar czf wind-modeling-data-$(date +%F).tar.gz data/
 
 ### 7.1 登录 / 游客 / 管理员
 
-- **游客**：未登录可用工作台 / 任务 / 建模机（只读）；任务进共享游客池（`owner_user_id` 为空）。
+- **游客**：未登录可用工作台 / 任务 / 建模机（只读）；仅可访问同一浏览器持有的 wm_guest Cookie 对应的任务。Cookie 有效期 30 天，清除或过期后无法找回，API 客户端需保存 Cookie。升级前无归属的游客任务仅管理员可见。
 - **登录用户**：仅看自己的任务；排队 `priority=10`（游客为 0）；可发**用户邀请链接**；建模机只读。
 - **管理员**：看全部任务；监控页；删终态任务；Agent 配对注册码；建模机启停/能力。
 

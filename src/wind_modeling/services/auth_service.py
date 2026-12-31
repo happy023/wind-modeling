@@ -69,6 +69,7 @@ class Actor:
     role: str  # guest | user | admin
     user_id: Optional[str] = None
     username: Optional[str] = None
+    guest_owner: Optional[str] = None
 
     @property
     def is_admin(self) -> bool:
@@ -82,7 +83,7 @@ class Actor:
         if self.is_admin:
             return True
         if self.role == "guest":
-            return owner_user_id is None
+            return bool(self.guest_owner) and owner_user_id == self.guest_owner
         return owner_user_id == self.user_id
 
     def to_dict(self) -> dict:

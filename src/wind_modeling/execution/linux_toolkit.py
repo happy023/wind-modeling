@@ -23,19 +23,12 @@ def _install_sigterm_handler() -> None:
         pass  # 非主线程或平台不支持时忽略
 
 
-def _sweep_stale_worktrees(root: Path) -> None:
-    """清扫残留 tmp* 工作树（工具包锁保证无并发 build，残留必为崩溃/取消遗留）。"""
-    for entry in root.glob("tmp*"):
-        if entry.is_dir():
-            shutil.rmtree(entry, ignore_errors=True)
-
-
-def build(root, files, encoding="utf-8"):
+def build(root, files, encoding="utf-8", workspace=None):
     _install_sigterm_handler()
-    _sweep_stale_worktrees(root)
+    workspace = workspace or root
     enc = str(encoding or "utf-8").strip().lower() or "utf-8"
     read_encoding = "utf-8-sig" if enc in ("utf-8", "utf8") else enc
-    with tempfile.TemporaryDirectory(dir=root) as tmp:
+    with tempfile.TemporaryDirectory(dir=workspace) as tmp:
         wt = Path(tmp) / "windchill"
         subprocess.run(["cp", "-a", "--reflink=auto", root / "windchill", wt], check=True)
         jdk = root / "jdk1.8"
@@ -102,9 +95,7 @@ def build(root, files, encoding="utf-8"):
                         got_sql = True
             if not got_sql:
                 raise ValueError("No create_*_Table.sql generated for package")
-        if (root / "dist").exists():
-            shutil.rmtree(root / "dist")
-        out.rename(root / "dist")
+        out.rename(workspace / "dist")
 
 
 if __name__ == "__main__":
@@ -114,4 +105,4 @@ if __name__ == "__main__":
         i = args.index("--encoding")
         encoding = args[i + 1] if i + 1 < len(args) else "utf-8"
         del args[i:i + 2]
-    build(Path.cwd(), [Path(arg).resolve() for arg in args], encoding=encoding)
+    build(Path(args[0]), [Path(arg).resolve() for arg in args[1:]], encoding=encoding, workspace=Path.cwd())

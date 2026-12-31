@@ -207,3 +207,16 @@ def test_openapi_docs_admin_only(client: TestClient) -> None:
     body = client.get("/api/openapi.json").json()
     assert client.get("/api/openapi.json").status_code == 200
     assert "paths" in body
+
+
+def test_guest_cookie_isolation(client):
+    own = _upload(client).json()["id"]
+    url = f"/api/v1/jobs/{own}"
+    assert client.get(url).status_code == 200
+    assert client.get("/api/v1/jobs?q=nonexistent-keyword").json()["total"] == 0
+    client.cookies.clear()
+    assert client.get(url).status_code == 403
+    assert client.get(url + "/download").status_code == 403
+    assert client.get(url + "/logs").status_code == 403
+    assert client.post(url + "/cancel").status_code == 403
+    assert not any(item["id"] == own for item in client.get("/api/v1/jobs").json()["items"])

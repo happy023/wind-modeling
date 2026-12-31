@@ -101,7 +101,7 @@ class JobRow(Base):
     )
     #: 提交时指定的建模机；空 = 调度器按版本自动挑
     preferred_worker_id: Mapped[str | None] = mapped_column(String(ID_LEN), nullable=True)
-    #: 任务归属：NULL = 游客池；登录用户填 users.id
+    #: 任务归属：NULL 为历史无归属任务，g: 前缀为游客，登录用户填 users.id
     owner_user_id: Mapped[str | None] = mapped_column(String(ID_LEN), nullable=True)
     priority: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     #: 排序键：epoch 毫秒（MySQL DATETIME 秒级精度的兜底）

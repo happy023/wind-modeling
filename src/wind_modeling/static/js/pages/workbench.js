@@ -52,6 +52,14 @@ function workerOptionLabel(worker) {
 
 function workerStatusMeta(worker) {
     const status = worker?.status || 'offline';
+    if (worker.kind === 'local' && ['online', 'busy'].includes(status)) {
+        const capacity = worker.capabilities?.concurrency || 1;
+        const used = worker.running_count ?? (worker.current_job_id ? 1 : 0);
+        const full = used >= capacity;
+        return { key: full ? 'busy' : 'online', mark: '●',
+            label: (full ? t('worker_busy') : t('worker_online')) + ' ' + used + '/' + capacity,
+            tone: full ? 'primary' : 'success' };
+    }
     if (status === 'online') {
         return { key: 'online', mark: '●', label: t('worker_online'), tone: 'success' };
     }

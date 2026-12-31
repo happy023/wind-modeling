@@ -52,12 +52,20 @@ for file in "${files[@]}"; do
     cp -- "$file" "$wt/src/$rel/"
 done
 ((${#models[@]})) || fail "用法：bash modeling.sh examples [--jdk 目录]"
+# Debian/Ubuntu 的 JDK 将配置链接到 /etc，沙箱只读挂载对应版本。
+jdk_config=()
+for version in 8 11; do
+    config="/etc/java-$version-openjdk"
+    if [[ -d $config && $jdk == /usr/lib/jvm/java-"$version"-openjdk-* ]]; then
+        jdk_config+=(--ro-bind "$config" "$config")
+    fi
+done
 ant() {
     env -i HOME=/tmp LANG=C.UTF-8 JAVA_HOME=/jdk WT_HOME=/wt wt_home=/wt PATH=/jdk/bin:/usr/bin:/bin \
-        bwrap --unshare-all --die-with-parent --cap-drop ALL --hostname localhost \
+        "$(command -v bwrap)" --unshare-all --die-with-parent --cap-drop ALL --hostname localhost \
         --ro-bind "$work/hosts" /etc/hosts --ro-bind /usr /usr --symlink usr/bin /bin \
         --symlink usr/lib64 /lib64 --symlink usr/lib /lib --proc /proc --dev /dev --tmpfs /tmp \
-        --ro-bind "$jdk" /jdk --bind "$wt" /wt --chdir /wt \
+        "${jdk_config[@]}" --ro-bind "$jdk" /jdk --bind "$wt" /wt --chdir /wt \
         /jdk/bin/java -Dant.home=/wt/ant -cp /wt/ant/lib/ant-launcher.jar \
         org.apache.tools.ant.launch.Launcher -nouserlib -f bin/tools.xml "$@"
 }

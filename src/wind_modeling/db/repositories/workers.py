@@ -1,11 +1,8 @@
 """建模机仓储。
 
-两类节点的来源：
-- ``kind=ssh``   来自 ``modeling.servers.yaml``，用 ``source_key="ssh:<yaml id>"`` 幂等同步；
-- ``kind=agent`` 用户自建，注册时生成 ``source_key="agent:<id>"``，凭据不出用户本地。
-
-抢占用条件更新（``WHERE current_job_id IS NULL``），不使用 ``FOR UPDATE``：
-单机调度器是唯一写者，但该写法在多进程/换库后依然安全。
+SSH 和本地节点由 YAML 管理，Agent 通过注册接入。
+单实例 Hub 通过写事务串行分配容量。current_job_id 标记其中一个在途任务，
+本地节点同时查询全部在途任务，重启时一起回收。
 """
 
 from __future__ import annotations
@@ -17,7 +14,8 @@ from sqlalchemy import and_, case, func, select, update
 from sqlalchemy.orm import Session
 
 from ..base import utcnow
-from ..models import WorkerRow
+from ..models import JobRow, WorkerRow
+from ...core.job import CLAIM_STATUSES
 from ...core.errors import JobStateError
 from ...core.ids import new_id
 from ...core.worker import WorkerCapabilities, WorkerKind, WorkerStatus, version_matches
@@ -181,6 +179,19 @@ class WorkerRepository:
         stmt = stmt.order_by(WorkerRow.kind.asc(), WorkerRow.label.asc())
         return list(session.scalars(stmt))
 
+    @staticmethod
+    def claims(session: Session, worker: WorkerRow) -> set[str]:
+        ids = {worker.current_job_id} if worker.current_job_id else set()
+        if worker.kind == WorkerKind.LOCAL.value:
+            ids.update(session.scalars(select(JobRow.id).where(
+                JobRow.worker_id == worker.id, JobRow.status.in_(CLAIM_STATUSES)
+            )))
+        return ids
+
+    def available(self, session: Session, worker: WorkerRow) -> int:
+        capacity = worker.concurrency if worker.kind == WorkerKind.LOCAL.value else 1
+        return max(0, capacity - len(self.claims(session, worker)))
+
     def free_candidates(
         self,
         session: Session,
@@ -190,11 +201,10 @@ class WorkerRepository:
         """空闲且能力匹配的节点（按「繁忙度 → 心跳新旧」排序）。"""
         stmt = select(WorkerRow).where(
             WorkerRow.enabled.is_(True),
-            WorkerRow.current_job_id.is_(None),
             WorkerRow.status.in_([WorkerStatus.ONLINE.value, WorkerStatus.BUSY.value]),
         )
         rows = list(session.scalars(stmt))
-        matched = [row for row in rows if version_matches(row.wc_versions or (), requested_version)]
+        matched = [row for row in rows if self.available(session, row) and version_matches(row.wc_versions or (), requested_version)]
         matched.sort(key=lambda row: (_last_heartbeat(row), row.label))
         return matched
 
@@ -204,22 +214,18 @@ class WorkerRepository:
 
     # ---- 运行态 -----------------------------------------------------
     def attach_job(self, session: Session, worker_id: str, job_id: str) -> bool:
-        """抢占节点：只有仍空闲时才成功（``rowcount==1`` 表示抢到）。"""
-        stmt = (
-            update(WorkerRow)
-            .where(
-                WorkerRow.id == worker_id,
-                WorkerRow.enabled.is_(True),
-                WorkerRow.current_job_id.is_(None),
-                WorkerRow.status != WorkerStatus.CLEANING.value,
-            )
-            .values(
-                current_job_id=job_id,
-                status=WorkerStatus.BUSY.value,
-                updated_at=utcnow(),
-            )
-        )
-        return bool(session.execute(stmt).rowcount)
+        # 同一写事务内锁定节点后检查容量，任务状态迁移与占用一同提交。
+        worker = session.scalar(select(WorkerRow).where(
+            WorkerRow.id == worker_id, WorkerRow.enabled.is_(True),
+            WorkerRow.status.in_([WorkerStatus.ONLINE.value, WorkerStatus.BUSY.value]),
+        ).with_for_update())
+        if not worker or not self.available(session, worker):
+            return False
+        worker.current_job_id = worker.current_job_id or job_id
+        worker.status = WorkerStatus.BUSY.value
+        worker.updated_at = utcnow()
+        session.flush()
+        return True
 
     def try_start_cleaning(self, session: Session, worker_id: str) -> bool:
         """原子占用节点做包前缀清理（与任务派发互斥，Windchill 不支持并发）。
@@ -269,14 +275,19 @@ class WorkerRepository:
         传 ``job_id`` 时为**守卫式释放**：仅当节点当前占用的正是该任务才清空，
         防止旧任务的迟到回调清掉新任务的占用（同机并发红线）。
         """
-        now = utcnow()
-        values: dict = {"current_job_id": None, "updated_at": now}
+        worker = session.scalar(select(WorkerRow).where(
+            WorkerRow.id == worker_id
+        ).with_for_update())
+        if not worker or (job_id and worker.current_job_id != job_id):
+            return
+        remaining = self.claims(session, worker) - {job_id} if job_id else set()
+        worker.current_job_id = min(remaining, default=None)
         if status is not None:
-            values["status"] = status
-        stmt = update(WorkerRow).where(WorkerRow.id == worker_id)
-        if job_id is not None:
-            stmt = stmt.where(WorkerRow.current_job_id == job_id)
-        session.execute(stmt.values(**values))
+            worker.status = status
+        elif not remaining and worker.status == WorkerStatus.BUSY.value:
+            worker.status = WorkerStatus.ONLINE.value
+        worker.updated_at = utcnow()
+        session.flush()
 
     def set_status(
         self,
@@ -417,7 +428,9 @@ class WorkerRepository:
 
     def busy_job_ids(self, session: Session) -> Sequence[str]:
         stmt = select(WorkerRow.current_job_id).where(WorkerRow.current_job_id.is_not(None))
-        return [str(x) for x in session.scalars(stmt) if x]
+        ids = set(session.scalars(stmt))
+        ids.update(session.scalars(select(JobRow.id).where(JobRow.status.in_(CLAIM_STATUSES))))
+        return sorted(ids)
 
 
 def _last_heartbeat(row: WorkerRow) -> datetime:

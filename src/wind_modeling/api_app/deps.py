@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
+import secrets
+
 from typing import Iterator, Optional
 
 from fastapi import Depends, Request, Response
 
-from ..services.auth_service import SESSION_COOKIE, Actor, AuthError, GUEST
+from ..services.auth_service import SESSION_COOKIE, Actor
 from .context import AppContext
 from .errors import http_error
 
@@ -29,9 +32,22 @@ def ctx_dependency(request: Request) -> Iterator[AppContext]:
     yield get_ctx(request)
 
 
-def get_actor(request: Request, ctx: AppContext = Depends(get_ctx)) -> Actor:
+def _guest(token: str) -> Actor:
+    digest = hashlib.sha256(token.encode()).hexdigest()[:24]
+    return Actor(role="guest", guest_owner="g:" + digest)
+
+
+def get_actor(request: Request, response: Response, ctx: AppContext = Depends(get_ctx)) -> Actor:
     session_id = request.cookies.get(SESSION_COOKIE)
-    return ctx.auth.resolve_session(session_id)
+    actor = ctx.auth.resolve_session(session_id)
+    if actor.is_authenticated:
+        return actor
+    token = request.cookies.get("wm_guest")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        response.set_cookie("wm_guest", token, httponly=True, samesite="lax",
+                            secure=bool(ctx.settings.session_cookie_secure), max_age=30 * 86400)
+    return _guest(token)
 
 
 def require_user(actor: Actor = Depends(get_actor)) -> Actor:
@@ -64,4 +80,6 @@ def clear_session_cookie(response: Response) -> None:
 
 def actor_from_websocket(websocket, ctx: AppContext) -> Actor:
     session_id: Optional[str] = websocket.cookies.get(SESSION_COOKIE)
-    return ctx.auth.resolve_session(session_id) if session_id else GUEST
+    actor = ctx.auth.resolve_session(session_id)
+    token = websocket.cookies.get("wm_guest")
+    return actor if actor.is_authenticated or not token else _guest(token)

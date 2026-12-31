@@ -153,7 +153,7 @@ class JobRequest:
     label: str = ""
     priority: int = 0
     submitted_by: str = ""
-    owner_user_id: Optional[str] = None  # None = 游客池
+    owner_user_id: Optional[str] = None  # g: 前缀为游客，None 为无归属的历史任务
     job_id: Optional[str] = None  # 由调用方预分配（上传目录需要先知道 id）
     source_encoding: str = "utf-8"  # utf-8 / gbk，提交时自动检测
 

@@ -117,7 +117,7 @@ def _make_scheduler(env, backend) -> Scheduler:
         registry=env["registry"],
         logbus=logbus,
         settings=env["settings"],
-        backends={"ssh": backend, "agent": backend},
+        backends={"ssh": backend, "agent": backend, "local": backend},
     )
 
 
@@ -505,3 +505,31 @@ def test_agent_and_ssh_share_the_same_queue(env):
     assert len(report.dispatched) == 2
     kinds = {task.worker_kind for task in backend.submitted}
     assert kinds == {"ssh", "agent"}
+
+def test_busy_queue_does_not_starve_another_worker(env):
+    a, b = _add_worker(env, "a"), _add_worker(env, "b")
+    scheduler = _make_scheduler(env, FakeBackend())
+    _submit(env, preferred_worker_id=a)
+    scheduler.tick()
+    for _ in range(100):
+        _submit(env, preferred_worker_id=a)
+    other = _submit(env, preferred_worker_id=b)
+    assert scheduler.tick().dispatched == [other]
+
+
+def test_local_slots_release_in_reverse_order(env):
+    worker = _add_worker(env, "local")
+    with env["db"].write_session() as session:
+        row = WorkerRepository().get(session, worker)
+        row.kind, row.concurrency = "local", 2
+    scheduler = _make_scheduler(env, FakeBackend(kind="local"))
+    jobs = [_submit(env) for _ in range(3)]
+    first = scheduler.tick().dispatched
+    assert len(first) == 2
+    assert not scheduler.tick().dispatched
+    scheduler.on_finished(first[1], ok=False, error="test")
+    assert scheduler.tick().dispatched == list(set(jobs) - set(first))
+    scheduler.on_finished(first[0], ok=False, error="test")
+    assert env["registry"].list_workers()[0]["running_count"] == 1
+    scheduler.on_finished(next(iter(set(jobs) - set(first))), ok=False, error="test")
+    assert env["registry"].list_workers()[0]["status"] == "online"
