@@ -1,4 +1,4 @@
-﻿# .\modeling.ps1 .\examples [-JDK <JDK 7 或 8>]
+﻿# .\modeling.ps1 .\examples [-JDK <JDK 7>]
 param(
     [Parameter(Position=0, Mandatory=$true)][string[]]$ModelJava,
     [string]$JDK
@@ -23,12 +23,12 @@ foreach ($homeDir in $candidates) {
     if ((Test-Path -LiteralPath "$homeDir\bin\javac.exe") -and
         (Test-Path -LiteralPath "$homeDir\bin\java.exe") -and
         (Test-Path -LiteralPath "$homeDir/lib/tools.jar") -and
-        ((Get-JavaVersion "$homeDir/bin/java.exe") -match 'version "1[.][78][.]')) {
+        ((Get-JavaVersion "$homeDir/bin/java.exe") -match 'version "1[.]7[.]')) {
         $JDK = $homeDir
         break
     }
 }
-if (!$JDK) { throw '未找到完整 JDK 7 或 8。请安装 64 位 JDK 7 或 8，设置 JAVA_HOME 或使用 -JDK 指定安装目录。' }
+if (!$JDK) { throw '未找到完整 JDK 7。请安装 64 位 JDK 7，设置 JAVA_HOME 或使用 -JDK 指定安装目录。' }
 # ---------- 收集待处理模型 ----------
 function Get-ModelJavaFiles([string] $dir) {
     @(Get-ChildItem (Join-Path $dir "*.java") -File -ErrorAction SilentlyContinue |
@@ -109,7 +109,7 @@ try {
     }
     Push-Location $WT
     try {
-        & "$WT\ant\bin\ant.bat" -nouserlib -f bin/tools.xml class "-Dclass.includes=**/*.java" "-Dclass.encoding=UTF-8"
+        & "$WT\ant\bin\ant.bat" -nouserlib -f bin/tools.xml class "-Dclass.includes=**/*.java" "-Dclass.encoding=UTF-8" "-Dclass.source_ver=1.7" "-Dclass.target_ver=1.7"
         if ($LASTEXITCODE) {throw 'Ant class failed'}
         foreach ($pkg in ($models.Pkg | Sort-Object -Unique)) {
             & "$WT\ant\bin\ant.bat" -nouserlib -f bin/tools.xml sql_script "-Dlog.dir=logs" "-Dgen.input=$pkg.*"
@@ -138,12 +138,23 @@ try {
         if ($copiedPackages.Add($r)) { $patterns += "db/sql3/$r/*.sql" }
         foreach ($pat in $patterns) {
             foreach ($file in (Get-ChildItem "$WT/$pat" -File)) {
-                $target=Join-Path $out ($file.FullName.Substring($WT.Length+1))
+                if ($file.Extension -eq '.class') {
+                    $stream = $file.OpenRead()
+                    try {
+                        $header = New-Object byte[] 8
+                        if ($stream.Read($header, 0, 8) -ne 8 -or
+                            [BitConverter]::ToString($header) -ne 'CA-FE-BA-BE-00-00-00-33') {
+                            throw "Expected Java 7 class (51.0): $($file.Name)"
+                        }
+                    } finally { $stream.Dispose() }
+                }
+                $target=Join-Path "$WT/output" ($file.FullName.Substring($WT.Length+1))
                 $null=New-Item -ItemType Directory -Force (Split-Path $target)
                 Copy-Item -LiteralPath $file.FullName -Destination $target -Force
             }
         }
     }
+    [IO.Directory]::Move("$WT/output", $out)
     Write-Host "OK -> $out"
 } finally {
     foreach($k in $save.Keys){[Environment]::SetEnvironmentVariable($k,$save[$k])}

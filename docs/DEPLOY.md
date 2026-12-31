@@ -6,7 +6,7 @@
 
 | 节点 | 推荐 64 位 JDK | 环境变量 |
 |---|---|---|
-| 10.2 | Corretto 8u462，复现旧版字节码可单独指定 7u72 | JAVA8_HOME |
+| 10.2 | JDK 7（Windows 7u72，Linux Zulu 7u352） | JAVA7_HOME |
 | 11.0 | Corretto 8u462 | JAVA8_HOME |
 | 12.1 | Oracle 11.0.19+9-LTS-224 | JAVA11_HOME |
 

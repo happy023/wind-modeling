@@ -67,7 +67,7 @@ servers:
 ## 启动平台
 
 ```bash
-# 1. 安装（Python 3.10+，先设置 JAVA8_HOME / JAVA11_HOME，Linux 安装 bubblewrap）
+# 1. 安装（Python 3.10+，先设置 JAVA7_HOME / JAVA8_HOME / JAVA11_HOME，Linux 安装 bubblewrap）
 pip install -e ".[server]"
 
 # 2. 登记建模机（复制示例；主推先配 kind: local 的离线工具包）

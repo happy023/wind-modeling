@@ -41,7 +41,7 @@ Job detail example (finished run on “Cloud Windchill 11 Modeling Toolkit” �
 
 ![Modeling Toolkit job detail: four-step pipeline, generated results, and live logs](docs/images/offline-modeling-task.png)
 
-Copy modeling.servers.example.yaml next to the vm directory. Set JAVA8_HOME for WC 10.2 and 11.0 and JAVA11_HOME for 12.1. Linux needs Bash and bubblewrap. Each local job runs in its own temporary directory. Set concurrency per worker (default 1). Relative paths resolve from the YAML directory.
+Copy modeling.servers.example.yaml next to the vm directory. Set JAVA7_HOME for WC 10.2, JAVA8_HOME for 11.0 and JAVA11_HOME for 12.1. Linux needs Bash and bubblewrap. Each local job runs in its own temporary directory. Set concurrency per worker (default 1). Relative paths resolve from the YAML directory.
 
 - On the workbench, **pick that machine**; if it is busy/offline, wait — no reassignment to another node
 

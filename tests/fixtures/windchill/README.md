@@ -1,10 +1,10 @@
 # Windchill 离线建模回归子集
 
-三个工具包共用 [models](models) 下的 23 个 UTF-8 Java 文件。一次传入整个目录，包名为 org.example.model。工具包自己的 examples 仍用于单模型冒烟。原始 vm/examples 的 83 个模型留在本地用于扩大覆盖和重新采集依赖，运行本子集无需原始目录。
+三个工具包共用 [models](models) 下的 23 个 UTF-8 Java 文件。一次传入整个目录，包名为 org.example.model。工具包自己的 examples 仍用于单模型冒烟。83 个模型的完整输入集单独保存在本地用于扩大覆盖和重新采集依赖，运行本子集无需原始目录。
 
 ## 验证
 
-从仓库根目录运行。Windows 使用与全量报告相同的 JDK（10.2 和 11 用 Corretto 8u462，12 用 JDK 11.0.12）。将最后一个参数换成脚本实际打印的 OK 输出目录，已有 output 时会追加随机后缀。
+从仓库根目录运行。Windows 使用与全量报告相同的 JDK（10.2 用 JDK 7u72，11 用 Corretto 8u462，12 用 JDK 11.0.12）。将最后一个参数换成脚本实际打印的 OK 输出目录，已有 output 时会追加随机后缀。
 
 ~~~powershell
 $v = '11'

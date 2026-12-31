@@ -5,7 +5,7 @@
 #
 # 用法：
 #   1. 复制本文件为 modeling.servers.yaml（同目录，已 gitignore）
-#   2. 设置 JAVA8_HOME 和 JAVA11_HOME，删除不用的节点，default 指向保留的一台
+#   2. 设置 JAVA7_HOME、JAVA8_HOME 和 JAVA11_HOME，删除不用的节点，default 指向保留的一台
 #   3. 环境变量 WIND_MODELING_SERVERS 可指向任意路径覆盖
 #
 # 调用方：wind-modeling 平台、wind-modeling 库、windchill-cli `wc model`。
@@ -23,7 +23,7 @@ servers:
     kind: local
     label: "WC 10.2"
     toolkit_root: ./vm/windchill-model-toolkit-10.2
-    java_home: "${JAVA8_HOME}"
+    java_home: "${JAVA7_HOME}"
     wc_versions: ["10.2"]
     concurrency: 1
   local-wc121:
