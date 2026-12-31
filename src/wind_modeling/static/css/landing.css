@@ -19,6 +19,7 @@ a:hover, button:hover { text-decoration: underline }
 :focus-visible { outline: 3px solid #6185e3; outline-offset: 3px }
 .brand { margin-right: auto; gap: 10px; color: inherit; font-size: 19px }
 .brand b { background: #384990; color: white; padding: 3px 9px; border-radius: 9px }
+#github { color: #1f2328; font: 700 18px/1 Arial, sans-serif; letter-spacing: -0.5px }
 #gitee img { display: block }
 .hero {
     display: flex;
@@ -73,6 +74,7 @@ footer a { white-space: nowrap }
     nav { min-height: 56px; height: auto; padding: 8px 0 }
     .brand { font-size: 15px; gap: 5px }
     .brand b { padding: 2px 6px }
+    #github { font-size: 14px }
     #gitee img { width: 46px; height: auto }
     h1 { font-size: 26px }
     h2 { font-size: 17px }
