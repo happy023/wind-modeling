@@ -73,14 +73,14 @@ async function boot() {
   function applyLangSwitch() {
     const locale = getLocale();
     document.querySelectorAll("#lang-switch .lang-btn").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.locale === locale);
+      btn.setAttribute("aria-pressed", String(btn.dataset.locale === locale));
     });
   }
 
   function applyThemeSwitch() {
     const theme = getTheme();
     document.querySelectorAll("#theme-switch .lang-btn").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.theme === theme);
+      btn.setAttribute("aria-pressed", String(btn.dataset.theme === theme));
     });
   }
 
@@ -201,17 +201,9 @@ async function boot() {
     }
   }
 
-  function setConn(online) {
-    connStatus.classList.toggle("online", online);
-    connStatus.classList.toggle("offline", !online);
-    connStatus.querySelector(".text").textContent = online
-      ? t("conn_online")
-      : t("conn_offline");
-  }
-  document.addEventListener("wm-socket", (event) =>
-    setConn(event.detail.online),
-  );
-  new Pulse(setConn).start();
+  new Pulse((online) => {
+    connStatus.hidden = online;
+  }).start();
 
   async function refreshBadge() {
     try {
@@ -223,6 +215,17 @@ async function boot() {
       /* 静默 */
     }
   }
+
+  const preferences = document.querySelector(".preferences");
+  document.addEventListener("click", (event) => {
+    if (!preferences.contains(event.target)) preferences.open = false;
+  });
+  preferences.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      preferences.open = false;
+      preferences.querySelector("summary").focus();
+    }
+  });
 
   document.getElementById("theme-switch")?.addEventListener("click", (event) => {
     const btn = event.target.closest(".lang-btn");

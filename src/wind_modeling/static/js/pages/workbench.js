@@ -2,7 +2,7 @@
 
 import api from '../api.js';
 import { store } from '../router.js';
-import { t, getLocale } from '../prefs.js';
+import { t, getLocale, workerDisplayName } from '../prefs.js';
 import {
     el, clear, toast, formatBytes, statusBadge, versionBadge, relativeTime, confirmDialog,
 } from '../ui.js';
@@ -44,7 +44,8 @@ function workerKindLabel(worker) {
 function workerOptionLabel(worker) {
     const ver = primaryVersion(worker);
     const kind = workerKindLabel(worker);
-    const name = worker.label || worker.id;
+    const name = workerDisplayName(worker.label) || worker.id;
+    if (name !== worker.label && worker.label) return name;
     return ver
         ? t('wb_option_kind', { name, ver, kind })
         : t('wb_option_kind_nover', { name, kind });
@@ -114,10 +115,10 @@ export function renderWorkbench(container) {
     let offlineHint = '';
 
     // ── 状态卡片 ────────────────────────────────────────────────
-    const statQueue = statCard(t('wb_stat_queue'), '▤', '0');
-    const statRunning = statCard(t('wb_stat_running'), '▶', '0');
-    const statDone = statCard(t('wb_stat_done'), '✓', '0');
-    const statWorkers = statCard(t('wb_stat_workers'), '▣', '0');
+    const statQueue = statCard(t('wb_stat_queue'), 'queue', '0');
+    const statRunning = statCard(t('wb_stat_running'), 'running', '0');
+    const statDone = statCard(t('wb_stat_done'), 'done', '0');
+    const statWorkers = statCard(t('wb_stat_workers'), 'workers', '0');
 
     // ── 上传区 ─────────────────────────────────────────────────
     const fileList = el('div', { class: 'file-list' });
@@ -154,7 +155,7 @@ export function renderWorkbench(container) {
             addFiles(Array.from(event.dataTransfer?.files || []));
         },
     }, [
-        el('span', { class: 'glyph', text: '⇪' }),
+        el('span', { class: 'glyph', html: '<svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V3M6 9l6-6 6 6M3 15v5h18v-5"/></svg>' }),
         el('div', { text: t('wb_drop_title') }),
         el('div', { class: 'faint', text: t('wb_drop_hint') }),
         input,
@@ -284,13 +285,7 @@ export function renderWorkbench(container) {
 
     function renderFiles() {
         clear(fileList);
-        if (!files.length) {
-            fileList.append(el('div', {
-                class: 'faint',
-                style: 'text-align:center;padding:8px',
-                text: t('wb_no_files'),
-            }));
-        } else {
+        if (files.length) {
             files.forEach((file) => {
                 const key = fileKey(file);
                 fileList.append(el('div', { class: 'file-item' }, [
@@ -388,22 +383,18 @@ export function renderWorkbench(container) {
             const queued = statuses.queued || 0;
             const running = (statuses.running || 0) + (statuses.dispatching || 0);
             const total = Object.values(statuses).reduce((sum, value) => sum + value, 0);
-            const percent = total ? Math.round(((queued + running) / total) * 100) : 0;
-            return el('div', { style: 'margin-bottom:10px' }, [
-                el('div', { class: 'progress-row' }, [
-                    versionBadge(version === 'null' ? null : version, version === 'null' ? t('auto') : version),
-                    el('span', { class: 'faint', text: t('wb_queued_n', { n: queued }) }),
-                    el('span', { class: 'faint', text: t('wb_running_n', { n: running }) }),
-                    el('span', { class: 'spacer' }),
-                    el('span', { class: 'mono', text: t('wb_total_n', { n: total }) }),
-                ]),
-                el('div', { class: 'bar' }, el('i', { style: `width:${percent}%` })),
+            return el('div', { class: 'version-summary' }, [
+                versionBadge(version === 'null' ? null : version, version === 'null' ? t('auto') : version),
+                el('span', { class: 'faint', text: t('wb_queued_n', { n: queued }) }),
+                el('span', { class: 'faint', text: t('wb_running_n', { n: running }) }),
+                el('span', { class: 'spacer' }),
+                el('span', { class: 'mono', text: t('wb_total_n', { n: total }) }),
             ]);
         });
 
         // 用 el 包一层：原生 append 遇到数组会变成 "[object HTMLDivElement],..."
         queueBody.append(el('div', {}, [
-            el('div', { class: 'kv', style: 'margin-bottom:14px' }, [
+            el('div', { class: 'kv scheduler-summary' }, [
                 kv(t('wb_sched_tick'), t('wb_tick_times', { n: stats.scheduler?.ticks ?? 0 })),
                 kv(t('wb_dispatched'), stats.scheduler?.dispatched_total ?? 0),
                 kv(t('wb_scheduler'), stats.scheduler?.last_tick_at
@@ -420,7 +411,7 @@ export function renderWorkbench(container) {
                     ...jobs.map((item) => el('div', { class: 'row', style: 'padding:4px 0' }, [
                         el('span', { class: 'mono', text: item.id.slice(-8) }),
                         el('span', { class: 'spacer' }),
-                        el('span', { class: 'faint', text: item.worker.label }),
+                        el('span', { class: 'faint', text: workerDisplayName(item.worker.label) }),
                         el('a', {
                             class: 'btn btn-sm btn-ghost',
                             href: `#/jobs/${item.id}`,
@@ -453,11 +444,10 @@ export function renderWorkbench(container) {
             return;
         }
         list.forEach((item) => {
-            body.append(el('div', { class: 'row', style: 'padding:6px 0' }, [
+            body.append(el('div', { class: 'version-summary' }, [
                 versionBadge(item.version),
                 el('span', { class: 'faint', text: t('wb_workers_n', { n: item.workers }) }),
-                el('span', { class: 'spacer' }),
-                el('span', { class: 'faint', text: (item.labels || []).join('、') }),
+                el('span', { class: 'faint', text: (item.labels || []).map(workerDisplayName).join(getLocale() === 'en' ? ', ' : '、') }),
             ]));
         });
     }
@@ -514,7 +504,7 @@ export function renderWorkbench(container) {
             applyWorkerSelection(previous);
             const w = list.find((item) => item.id === previous);
             offlineHint = w && w.status === 'offline'
-                ? t('wb_offline_wait', { name: w.label || previous.slice(-8) })
+                ? t('wb_offline_wait', { name: workerDisplayName(w.label) || previous.slice(-8) })
                 : '';
         } else if (previous && !stillThere) {
             machineSelect.value = '';
@@ -564,10 +554,17 @@ export function renderWorkbench(container) {
     };
 }
 
+const statIcons = {
+    queue: '<svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></svg>',
+    running: '<svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4l12 8-12 8z"/></svg>',
+    done: '<svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M7 12l3 3 7-7"/></svg>',
+    workers: '<svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v13H3zM12 17v3M8 20h8"/></svg>',
+};
+
 function statCard(label, glyph, value) {
     const valueNode = el('div', { class: 'stat-value', text: String(value) });
     const node = el('div', { class: 'card stat' }, [
-        el('div', { class: 'stat-icon', text: glyph }),
+        el('div', { class: 'stat-icon', html: statIcons[glyph] }),
         el('div', {}, [valueNode, el('div', { class: 'stat-label', text: label })]),
     ]);
     return {

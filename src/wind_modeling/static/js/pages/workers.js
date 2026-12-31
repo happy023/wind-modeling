@@ -2,7 +2,7 @@
 
 import api from '../api.js';
 import { store, isAdmin } from '../router.js';
-import { t } from '../prefs.js';
+import { t, workerDisplayName } from '../prefs.js';
 import {
     el, clear, toast, relativeTime, confirmDialog, formatTime, emptyState, showCodeDialog,
 } from '../ui.js';
@@ -52,12 +52,12 @@ function codeStateMeta(state) {
 
 /** 接入表单预置：选版本后填节点名 / WT_HOME 推荐值。 */
 const WC_PRESETS = [
-    { version: '10.2', name: 'WC10.2', wt_home: '/ptc/Windchill_10.2/Windchill' },
-    { version: '11.0', name: 'WC11', wt_home: '/ptc/Windchill_11.0/Windchill' },
-    { version: '11.1', name: 'WC11.1', wt_home: '/ptc/Windchill_11.1/Windchill' },
-    { version: '12.0', name: 'WC12', wt_home: '/ptc/Windchill_12.0/Windchill' },
-    { version: '12.1', name: 'WC12.1', wt_home: '/ptc/Windchill_12.1/Windchill' },
-    { version: '13.0', name: 'WC13', wt_home: '/ptc/Windchill_13.0/Windchill' },
+    { version: '10.2', wt_home: '/ptc/Windchill_10.2/Windchill' },
+    { version: '11.0', wt_home: '/ptc/Windchill_11.0/Windchill' },
+    { version: '11.1', wt_home: '/ptc/Windchill_11.1/Windchill' },
+    { version: '12.0', wt_home: '/ptc/Windchill_12.0/Windchill' },
+    { version: '12.1', wt_home: '/ptc/Windchill_12.1/Windchill' },
+    { version: '13.0', wt_home: '/ptc/Windchill_13.0/Windchill' },
 ];
 
 function hubWsUrl() {
@@ -271,7 +271,7 @@ export function renderWorkers(container) {
                     const mark = row.status === 'ok' ? '✓' : row.status === 'skipped' ? '·' : '✕';
                     const extra = row.error ? ` — ${row.error}` : '';
                     return el('div', {
-                        text: `${mark} ${row.label || row.worker_id}${extra}`,
+                        text: `${mark} ${workerDisplayName(row.label) || row.worker_id}${extra}`,
                     });
                 })
                 : [el('div', { class: 'faint', text: t('wk_cleanup_none') })];
@@ -422,7 +422,7 @@ export function renderWorkers(container) {
             placeholder: t('wk_custom_ver_ph'),
             hidden: true,
         });
-        const name = el('input', { type: 'text', placeholder: 'WC11' });
+        const name = el('input', { type: 'text', placeholder: 'Windchill 11' });
         const wtHome = el('input', { type: 'text', placeholder: '/ptc/Windchill_11.0/Windchill' });
         const sshHost = el('input', { type: 'text', value: '127.0.0.1' });
         const sshUser = el('input', { type: 'text', value: 'root' });
@@ -442,7 +442,7 @@ export function renderWorkers(container) {
             if (key === 'custom' || key === '*') return;
             const preset = WC_PRESETS.find((p) => p.version === key);
             if (!preset) return;
-            name.value = preset.name;
+            name.value = `Windchill ${preset.version}`;
             wtHome.value = preset.wt_home;
         };
         versionSelect.value = '11.0';
@@ -662,7 +662,7 @@ export function renderWorkers(container) {
 
         return el('tr', {}, [
             el('td', {}, [
-                el('div', { text: worker.label || worker.id }),
+                el('div', { text: workerDisplayName(worker.label) || worker.id }),
                 el('div', { class: 'faint mono', text: worker.source_key }),
             ]),
             el('td', {}, [el('span', { class: 'badge', text: worker.kind_label || worker.kind })]),
@@ -695,7 +695,7 @@ export function renderWorkers(container) {
                         if (worker.enabled) {
                             const ok = await confirmDialog({
                                 title: t('wk_disable_title'),
-                                message: t('wk_disable_msg', { name: worker.label }),
+                                message: t('wk_disable_msg', { name: workerDisplayName(worker.label) }),
                                 danger: true,
                                 confirmText: t('wk_disable'),
                             });
@@ -725,7 +725,7 @@ export function renderWorkers(container) {
                         const ok = await confirmDialog({
                             title: t('wk_delete_title'),
                             message: t('wk_delete_msg', {
-                                name: worker.label || worker.id,
+                                name: workerDisplayName(worker.label) || worker.id,
                                 hint: hubHint,
                             }),
                             danger: true,
@@ -762,7 +762,7 @@ export function renderWorkers(container) {
 
         root.append(el('div', { class: 'modal' }, [
             el('div', { class: 'modal-body' }, [
-                el('h3', { text: t('wk_edit_caps', { name: worker.label }) }),
+                el('h3', { text: t('wk_edit_caps', { name: workerDisplayName(worker.label) }) }),
                 el('div', { class: 'field' }, [
                     el('label', { text: t('wk_caps_versions') }),
                     input,

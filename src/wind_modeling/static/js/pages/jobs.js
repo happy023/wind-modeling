@@ -6,7 +6,7 @@ import {
     el, clear, toast, statusBadge, versionBadge, formatDuration, relativeTime, formatTime,
     confirmDialog, stepBar, emptyState, formatBytes,
 } from '../ui.js';
-import { t } from '../prefs.js';
+import { t, workerDisplayName } from '../prefs.js';
 
 function filters() {
     return [
@@ -46,7 +46,7 @@ export function renderJobs(container) {
     }, [
         el('option', { value: '', text: t('jobs_all_versions') }),
         ...store.versions.map((item) =>
-            el('option', { value: item.version, text: `WC ${item.version}` }),
+            el('option', { value: item.version, text: `Windchill ${item.version}` }),
         ),
     ]);
 
@@ -209,7 +209,7 @@ export function renderJobs(container) {
             ]),
             el('td', {}, [versionBadge(job.requested_version, job.version_label)]),
             el('td', {}, [stepBar(job.step, job.status)]),
-            el('td', { text: job.worker_label || t('none_dash') }),
+            el('td', { text: workerDisplayName(job.worker_label) || t('none_dash') }),
             el('td', { text: job.submitted_by || t('none_dash') }),
             el('td', { class: 'num', text: `${job.file_count} / ${formatBytes(job.input_bytes)}` }),
             el('td', { class: 'num', text: formatDuration(job.duration_seconds ?? 0) }),

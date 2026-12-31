@@ -6,7 +6,7 @@ import {
     el, clear, toast, statusBadge, versionBadge, stepBar, formatTime, formatDuration,
     formatBytes, relativeTime, confirmDialog, emptyState,
 } from '../ui.js';
-import { t } from '../prefs.js';
+import { t, workerDisplayName } from '../prefs.js';
 
 const MAX_LINES = 5000;
 
@@ -230,7 +230,7 @@ export function renderJobDetail(container, params) {
                 el('div', { class: 'card-head' }, [el('h3', { text: t('jd_basic') })]),
                 el('div', { class: 'card-body' }, [
                     el('div', { class: 'kv' }, [
-                        kv(t('wb_machine'), job.worker_label || t('none_dash')),
+                        kv(t('wb_machine'), workerDisplayName(job.worker_label) || t('none_dash')),
                         kv(
                             t('jd_duration'),
                             job.duration_seconds
@@ -347,8 +347,6 @@ export function renderJobDetail(container, params) {
 
     // ── WebSocket ─────────────────────────────────────────────
     const socket = new JobSocket(jobId, {
-        onOpen: () => document.dispatchEvent(new CustomEvent('wm-socket', { detail: { online: true } })),
-        onClose: () => document.dispatchEvent(new CustomEvent('wm-socket', { detail: { online: false } })),
         onLog: (entry) => {
             appendLine(entry);
             logCount.textContent = t('jd_log_lines', { n: logView.childElementCount });

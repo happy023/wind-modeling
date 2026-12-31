@@ -105,7 +105,7 @@ export class JobSocket {
     }
 }
 
-/** 平台可用性探针：详情页用它显示连接状态。 */
+/** 平台可用性探针：仅在健康检查结果变化时通知侧栏。 */
 export class Pulse {
     constructor(onChange) {
         this.onChange = onChange;

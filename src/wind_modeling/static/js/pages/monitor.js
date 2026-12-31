@@ -3,7 +3,7 @@
 import api from '../api.js';
 import { el, clear, toast, statusBadge, versionBadge, formatDuration, relativeTime, emptyState, confirmDialog } from '../ui.js';
 import { isAdmin } from '../router.js';
-import { t } from '../prefs.js';
+import { t, workerDisplayName } from '../prefs.js';
 
 export function renderMonitor(container) {
     const statHost = el('div', { class: 'grid grid-4', style: 'margin-bottom:16px' });
@@ -98,7 +98,7 @@ export function renderMonitor(container) {
                     class: 'badge badge-dot badge-' + (busy ? 'primary' : 'success'),
                     text: busy ? t('busy') : t('idle'),
                 }),
-                el('span', { text: worker.label || worker.id }),
+                el('span', { text: workerDisplayName(worker.label) || worker.id }),
                 el('span', { class: 'spacer' }),
                 el('span', { class: 'faint', text: (worker.capabilities?.wc_versions || []).join(', ') }),
                 worker.current_job_id
@@ -126,7 +126,7 @@ export function renderMonitor(container) {
                 el('td', {}, [el('a', { class: 'mono', href: `#/jobs/${job.id}`, text: job.id.slice(-8) })]),
                 el('td', {}, [statusBadge(job.status)]),
                 el('td', {}, [versionBadge(job.requested_version, job.version_label)]),
-                el('td', { text: job.worker_label || t('none_dash') }),
+                el('td', { text: workerDisplayName(job.worker_label) || t('none_dash') }),
                 el('td', { class: 'num', text: formatDuration(job.duration_seconds ?? 0) }),
                 el('td', { text: relativeTime(job.created_at) }),
                 el('td', {}, [

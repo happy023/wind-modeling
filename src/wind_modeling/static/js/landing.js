@@ -1,3 +1,4 @@
+import { workerDisplayName } from './prefs.js';
 import { api } from './api.js';
 import { el, relativeTime, statusBadge } from './ui.js';
 
@@ -41,7 +42,7 @@ async function updateRecent() {
             const done = job.status === 'succeeded';
             return el('div', { class: 'job' }, [
                 el('a', { href, title: name, text: name }),
-                el('span', { text: job.requested_version ? 'Windchill ' + job.requested_version : job.worker_label || '—' }),
+                el('span', { text: job.requested_version ? 'Windchill ' + job.requested_version : workerDisplayName(job.worker_label) || '—' }),
                 statusBadge(job.status),
                 el('span', { text: relativeTime(job.created_at) }),
                 el('a', { href: done ? api.downloadUrl(id) : href, text: done ? '下载结果' : '查看详情' }),
@@ -58,7 +59,7 @@ function machineRow(worker) {
     row.className = 'row';
     const version = worker.capabilities?.wc_versions?.map(v => String(v).trim()).find(v => v && v !== '*');
     const status = worker.status === 'online' ? 'online' : worker.status === 'busy' ? 'busy' : 'offline';
-    const label = worker.label || worker.id;
+    const label = workerDisplayName(worker.label) || worker.id;
     row.append(el('div', { class: 'machine' }, [
         el('b', { text: version ? 'Windchill ' + version : '未指定版本' }),
         el('span', { text: label }),
@@ -86,7 +87,7 @@ async function update() {
         byId('rate').textContent = succeeded + failed ? (100 * succeeded / (succeeded + failed)).toFixed(1) + '%' : '—';
         byId('history').hidden = total === 0;
         const workers = stats.worker_list.filter(w => w.enabled);
-        const snapshot = JSON.stringify(workers.map(w => [w.id, w.label, w.status, w.capabilities?.wc_versions]));
+        const snapshot = JSON.stringify(workers.map(w => [w.id, workerDisplayName(w.label), w.status, w.capabilities?.wc_versions]));
         if (snapshot !== previous) {
             machines.replaceChildren(...workers.map(machineRow));
             previous = snapshot;
