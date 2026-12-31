@@ -1,5 +1,6 @@
 /** 任务详情：状态 + 队列 + 实时日志 + 结果下载 + 时间线。 */
 
+import { platformMessage } from '../messages.js';
 import api from '../api.js';
 import { JobSocket } from '../ws.js';
 import {
@@ -88,13 +89,14 @@ export function renderJobDetail(container, params) {
             if (entry.seq <= state.lastRenderedSeq) return;
             state.lastRenderedSeq = entry.seq;
         }
+        const message = platformMessage(entry.message) || '';
         const node = el('div', { class: 'log-line' }, [
             el('span', { class: 'log-time', text: (entry.ts || '').slice(11, 19) }),
             el('span', { class: `log-tag ${entry.level}`, text: (entry.level || 'info').toUpperCase() }),
-            el('span', { class: 'log-text', text: entry.message }),
+            el('span', { class: 'log-text', text: message }),
         ]);
         node.dataset.level = entry.level || 'info';
-        node.dataset.text = (entry.message || '').toLowerCase();
+        node.dataset.text = message.toLowerCase();
         logView.append(node);
         while (logView.childElementCount > MAX_LINES) logView.removeChild(logView.firstChild);
         if (state.follow) scrollToBottom();
@@ -138,13 +140,13 @@ export function renderJobDetail(container, params) {
                 el('div', { class: 'faint mono', style: 'margin:6px 0 12px', text: job.id }),
                 stepBar(job.step, job.status),
                 job.error
-                    ? el('div', { class: 'banner danger', style: 'margin-top:12px', text: job.error })
+                    ? el('div', { class: 'banner danger', style: 'margin-top:12px', text: platformMessage(job.error) })
                     : null,
                 job.cleanup_warning
                     ? el('div', {
                         class: 'banner warning',
                         style: 'margin-top:12px',
-                        text: t('jd_cleanup_warn', { msg: job.cleanup_warning }),
+                        text: t('jd_cleanup_warn', { msg: platformMessage(job.cleanup_warning) }),
                     })
                     : null,
             ]),
@@ -208,7 +210,7 @@ export function renderJobDetail(container, params) {
         const wait = state.queue.estimated_wait_seconds;
         let text = t('jd_queue_banner', { n: state.queue.ahead });
         if (wait) text += t('jd_queue_eta', { eta: formatDuration(wait) });
-        if (state.queue.reason) text += ` (${state.queue.reason})`;
+        if (state.queue.reason) text += ` (${platformMessage(state.queue.reason)})`;
         queueBanner.append(el('div', {
             class: 'banner info',
             style: 'margin-bottom:16px',
@@ -298,7 +300,7 @@ export function renderJobDetail(container, params) {
                         class: 'mono',
                         text: `${event.from_status || t('none_dash')} → ${event.to_status}`,
                     }),
-                    event.note ? el('span', { class: 'faint', text: event.note }) : null,
+                    event.note ? el('span', { class: 'faint', text: platformMessage(event.note) }) : null,
                 ]))),
             ]),
         ]));

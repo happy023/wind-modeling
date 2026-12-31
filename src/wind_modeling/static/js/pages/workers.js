@@ -1,5 +1,6 @@
 /** 建模机管理：列表、能力编辑、启停、自建 Agent 接入。 */
 
+import { platformMessage } from '../messages.js';
 import api from '../api.js';
 import { store, isAdmin } from '../router.js';
 import { t, workerDisplayName } from '../prefs.js';
@@ -269,7 +270,7 @@ export function renderWorkers(container) {
             const details = rows.length
                 ? rows.map((row) => {
                     const mark = row.status === 'ok' ? '✓' : row.status === 'skipped' ? '·' : '✕';
-                    const extra = row.error ? ` — ${row.error}` : '';
+                    const extra = row.error ? ` — ${platformMessage(row.error)}` : '';
                     return el('div', {
                         text: `${mark} ${workerDisplayName(row.label) || row.worker_id}${extra}`,
                     });
@@ -658,6 +659,8 @@ export function renderWorkers(container) {
 
     function renderRow(worker) {
         const meta = workerStatusMeta(worker.status);
+        const kindKey = `wk_kind_${worker.kind}`;
+        const kindLabel = t(kindKey);
         const caps = worker.capabilities || {};
 
         return el('tr', {}, [
@@ -665,7 +668,7 @@ export function renderWorkers(container) {
                 el('div', { text: workerDisplayName(worker.label) || worker.id }),
                 el('div', { class: 'faint mono', text: worker.source_key }),
             ]),
-            el('td', {}, [el('span', { class: 'badge', text: worker.kind_label || worker.kind })]),
+            el('td', {}, [el('span', { class: 'badge', text: kindLabel === kindKey ? worker.kind : kindLabel })]),
             el('td', {}, [el('span', { class: `badge badge-dot badge-${meta.tone}`, text: meta.label })]),
             el('td', {}, (caps.wc_versions || []).map(
                 (version) => el('span', {

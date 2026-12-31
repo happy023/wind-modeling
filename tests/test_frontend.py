@@ -111,3 +111,51 @@ def test_no_legacy_references() -> None:
         source = path.read_text(encoding="utf-8")
         for needle in ("/create_task", "/upload", "/download'", "agent/script", "tailwindcss"):
             assert needle not in source, f"{path.name} 仍引用已移除的 {needle}"
+
+
+def test_platform_messages_translate_in_english() -> None:
+    """英文界面应翻译已知平台消息，并保留编译器原文和中文界面原文。"""
+    script = r"""
+const store = { 'wm.locale': 'en' };
+Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } } });
+Object.defineProperty(globalThis, 'navigator', { value: { language: 'en-US' } });
+globalThis.document = { documentElement: {}, dispatchEvent() {} };
+globalThis.window = { matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }) };
+globalThis.CustomEvent = class CustomEvent { constructor() {} };
+const { platformMessage } = await import(process.argv[1]);
+const cases = [
+  ['文件就位，进入排队', 'Files ready. Job queued.'],
+  ['已接收 2 个文件，识别到 1 个模型类（源码编码 gbk），等待空闲建模机',
+   'Files received: 2. Model classes found: 1. Source encoding: gbk. Waiting for an available worker.'],
+  ['已派发给建模机「云端 Windchill 11.0 离线建模机」（版本 自动）',
+   'Dispatched to Cloud Windchill 11.0 Offline Worker (version: Auto)'],
+  ['校验本机工具包: /opt/wc11-offline', 'Checking local toolkit: /opt/wc11-offline'],
+  ['待建模 1 个类: ExampleItem.java', 'Classes to model (1): ExampleItem.java'],
+  ['运行离线建模 …', 'Running offline modeling…'],
+  ['等待空闲建模机', 'Waiting for an available worker'],
+  ['当前状态：排队中', 'Current status: Queued'],
+  ['执行端失联 → 重新排队', 'Worker disconnected → Requeued'],
+  ['建模失败: 离线建模失败（退出码 1）', 'Modeling failed: Offline modeling failed (exit code 1)'],
+  ['=== 远程类文件清理开始 ===', '=== Starting Remote class file cleanup ==='],
+  ['准备目录失败: rm -f a.java', 'Prepare directories failed: rm -f a.java'],
+  ['用户名或密码错误', 'Incorrect username or password'],
+  ['javac: 找不到符号', 'javac: 找不到符号'],
+];
+for (const [input, expected] of cases) {
+  const got = platformMessage(input);
+  if (got !== expected) {
+    console.error(JSON.stringify({ input, expected, got }));
+    process.exit(1);
+  }
+}
+store['wm.locale'] = 'zh';
+if (platformMessage('文件就位，进入排队') !== '文件就位，进入排队') process.exit(2);
+"""
+    module = (STATIC_DIR / "js" / "messages.js").resolve().as_uri()
+    result = subprocess.run(
+        ["node", "--input-type=module", "-e", script, module],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr or result.stdout

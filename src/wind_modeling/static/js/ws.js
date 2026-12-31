@@ -7,6 +7,7 @@
  * 3. 对上层暴露事件回调，页面只管渲染。
  */
 
+import { platformMessage } from './messages.js';
 import { t } from './prefs.js';
 
 export class JobSocket {
@@ -48,7 +49,7 @@ export class JobSocket {
             }
             if (message.type === 'ping') return;
             if (message.type === 'error') {
-                this.handlers.onError?.(message.detail || t('ws_conn_error'));
+                this.handlers.onError?.(platformMessage(message.detail) || t('ws_conn_error'));
                 return;
             }
             if (message.type === 'job' || message.type === 'hello' || message.type === 'cancel_requested') {

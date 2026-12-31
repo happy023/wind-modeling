@@ -3,13 +3,14 @@
  * 约定：所有错误统一抛 ApiError（带 code / status），页面只处理这一种异常。
  */
 
+import { platformMessage } from './messages.js';
 import { t } from './prefs.js';
 
 const BASE = '/api/v1';
 
 export class ApiError extends Error {
     constructor(message, { status = 0, code = '' } = {}) {
-        super(message);
+        super(platformMessage(message));
         this.name = 'ApiError';
         this.status = status;
         this.code = code;
