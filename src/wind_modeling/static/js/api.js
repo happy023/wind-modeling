@@ -52,6 +52,13 @@ function query(params = {}) {
 }
 
 export const api = {
+    visitors: (days,page) => request('/admin/visitors' + query({days,page})),
+    visitStats: days => request('/admin/stats' + query({ days })),
+    policy: () => request('/admin/security'),
+    savePolicy: (revision, changes) => request('/admin/security', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ revision, changes }),
+    }),
     // ---- 鉴权 ----
     me: () => request('/auth/me'),
     login: (username, password) =>

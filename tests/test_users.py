@@ -61,6 +61,61 @@ def _extra_session(env, username: str, password: str) -> str:
     return sid
 
 
+def test_console_policy(client, env):
+    url = "/api/v1/admin/security"
+    assert client.get(url).status_code in (401, 403)
+    _login(client, "admin", "secret")
+    state = client.get(url).json()
+
+    def change(**changes):
+        return client.patch(url, json={"revision": state["revision"], "changes": changes})
+
+    assert change(systemd_scope=0).status_code == 409
+    assert change(disk_stop=5).status_code == 409
+    assert change(**{"guest.running": 3, "running_total": 4}).status_code == 200
+    assert change(running_total=5).status_code == 409
+    assert env.settings.security.guest.running == 3
+    restarted = build_context(env.settings.model_copy(update={"security": env.security_base}), db=env.db)
+    assert restarted.settings.security.running_total == 4
+    assert restarted.backends["local"]._policy.guest.running == 3
+    state = client.get(url).json()
+    assert change(**{"guest.running": state["base"]["guest.running"]}).status_code == 200
+
+
+def test_visitor_list(client, env):
+    import sqlite3
+    from wind_modeling.services.visits import record
+    url = "/api/v1/admin/visitors"
+    assert client.get(url).status_code in (401, 403)
+    with sqlite3.connect(env.settings.data_dir / "visits.sqlite3") as db:
+        db.execute("CREATE TABLE visits(day TEXT,visitor BLOB,region TEXT,pv INTEGER,PRIMARY KEY(day,visitor))")
+        db.execute("INSERT INTO visits VALUES('2020-01-01',X'01','CN',4)")
+    for _ in range(2):
+        record(env.settings.data_dir, "192.168.1.2")
+    _login(client, "admin", "secret")
+    response = client.get(url + "?days=0")
+    assert response.headers["cache-control"] == "private, no-store"
+    assert response.json()["rows"][0][:4] == ["192.168.1.2", "unknown", 2, 1]
+    assert client.get("/api/v1/admin/stats?days=0").json()["pv"] == 6
+    for i in range(20):
+        record(env.settings.data_dir, f"fd00::{i}")
+    assert client.get(url).json()["more"]
+    assert len(client.get(url + "?page=2").json()["rows"]) == 1
+
+
+def test_console_stats(client):
+    url = "/api/v1/admin/stats"
+    assert client.get(url).status_code in (401, 403)
+    client.get("/")
+    client.get("/app")
+    _login(client, "admin", "secret")
+    data = client.get(url).json()
+    assert (data["pv"], data["uv"], data["users"]) == (2, 1, 1)
+    assert data["regions"] == [["unknown", 2, 1]]
+    assert len(data["trend"]) == 7
+    assert client.get(url + "?days=31").status_code == 422
+
+
 def test_patch_me_profile_and_email_unique(client: TestClient) -> None:
     _register_user(client, "alice")
     r = client.patch(

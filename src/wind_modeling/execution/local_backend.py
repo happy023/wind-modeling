@@ -194,6 +194,9 @@ class LocalExecutionBackend:
         self._lock = threading.RLock()
         self._running: dict[str, _JobHandle] = {}
 
+    def set_policy(self, policy: Security) -> None:
+        self._policy = policy
+
     def supports(self, worker_kind: str, worker_id: str) -> bool:
         return worker_kind == WorkerKind.LOCAL.value
 

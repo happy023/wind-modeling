@@ -11,6 +11,7 @@ from ..services.rate_limit import RateLimiter
 class Ingress:
     def __init__(self, app, policy):
         self.app = app
+        self.policy = policy
         self.limiter = RateLimiter(policy.api_minute, 60)
         self.submissions = RateLimiter(policy.ip_minute, 60) if policy.ip_minute else None
         self.max_bytes = policy.request_kib * 1024
@@ -33,6 +34,15 @@ class Ingress:
                                route, status, sha256(ip.encode()).hexdigest()[:16])
             await send(message)
 
+        ctx = getattr(scope["app"].state, "ctx", None) if scope.get("app") else None
+        policy = ctx.settings.security if ctx else self.policy
+        if policy is not self.policy:
+            if policy.api_minute != self.policy.api_minute:
+                self.limiter = RateLimiter(policy.api_minute, 60)
+            if policy.ip_minute != self.policy.ip_minute:
+                self.submissions = RateLimiter(policy.ip_minute, 60) if policy.ip_minute else None
+            self.max_bytes = policy.request_kib * 1024
+            self.policy = policy
         if not self.limiter.allow(ip):
             return await JSONResponse({"detail": "请求过于频繁", "code": "api_rate"},
                                       429)(scope, receive, report)

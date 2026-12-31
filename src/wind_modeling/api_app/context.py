@@ -18,6 +18,7 @@ from ..services.pairing_service import PairingService
 from ..services.health import WorkerHealthProbe
 from ..services.retention import sweep
 from ..services.rate_limit import RateLimiter
+from ..services.console_policy import initialize
 from ..settings import Settings, get_settings
 from ..worker_agent.gateway import AgentGateway
 
@@ -48,6 +49,7 @@ class AppContext:
         policy = self.settings.security
         self.login_limiter = RateLimiter(policy.login_attempts, policy.login_seconds)
         self.register_limiter = RateLimiter(policy.register_attempts, policy.register_seconds)
+        initialize(self)
 
     # ---- 生命周期 ---------------------------------------------------
     def startup(self) -> "AppContext":

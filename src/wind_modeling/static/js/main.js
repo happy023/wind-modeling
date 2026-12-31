@@ -18,6 +18,7 @@ import { renderWorkers } from "./pages/workers.js";
 import { renderMonitor } from "./pages/monitor.js";
 import { renderLogin, renderRegister, renderAccount } from "./pages/login.js";
 import { renderSettings } from "./pages/settings.js";
+import { renderSecurity, renderStats } from "./pages/console.js";
 import { renderUsers } from "./pages/users.js";
 
 function pageMeta(key) {
@@ -26,6 +27,8 @@ function pageMeta(key) {
     jobs: { title: "page_jobs_title", desc: "page_jobs_desc" },
     workers: { title: "page_workers_title", desc: "page_workers_desc" },
     monitor: { title: "page_monitor_title", desc: "page_monitor_desc" },
+    stats: { title: "stats", desc: "stats_desc" },
+    security: { title: "security", desc: "security_desc" },
     users: { title: "page_users_title", desc: "page_users_desc" },
     settings: { title: "page_settings_title", desc: "page_settings_desc" },
     account: { title: "page_account_title", desc: "page_account_desc" },
@@ -46,6 +49,8 @@ registerRoute("register", renderRegister);
 registerRoute("account", renderAccount);
 registerRoute("settings", renderSettings);
 registerRoute("users", renderUsers);
+registerRoute("stats", renderStats);
+registerRoute("security", renderSecurity);
 
 initPrefs();
 
@@ -103,6 +108,8 @@ async function boot() {
     const logged = isLoggedIn();
     navMonitor.hidden = !admin;
     navUsers.hidden = !admin;
+    document.getElementById("nav-security").hidden = !admin;
+    document.getElementById("nav-stats").hidden = !admin;
     navSettings.hidden = !logged;
     navAccount.hidden = !logged;
     const openapiLink = document.getElementById("link-openapi");
@@ -129,7 +136,7 @@ async function boot() {
   function onRoute(name) {
     const key = name === "job-detail" ? "jobs" : name;
     // 身份已在 startRouter 前加载完；未授权才改 hash（刷新会保留原 hash）
-    if ((key === "monitor" || key === "users") && !isAdmin()) {
+    if (["monitor", "users", "security", "stats"].includes(key) && !isAdmin()) {
       location.hash = "#/workbench";
       toast(t("admin_only"), "error");
       return;

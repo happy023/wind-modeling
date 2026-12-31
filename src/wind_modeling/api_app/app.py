@@ -14,7 +14,10 @@ import logging
 from pathlib import Path
 from typing import Optional
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from starlette.background import BackgroundTask
+
+from ..services.visits import record
 from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -37,7 +40,7 @@ from .errors import (
     domain_error_handler,
     http_exception_handler,
 )
-from .routes import agent, auth, jobs, system, users, workers, ws
+from .routes import agent, auth, console as admin_console, jobs, system, users, workers, ws
 
 __all__ = ["create_app"]
 
@@ -124,6 +127,7 @@ def create_app(
         app.add_exception_handler(error_type, domain_error_handler)
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
 
+    app.include_router(admin_console.router)
     app.include_router(system.router)
     app.include_router(auth.router)
     app.include_router(users.router)
@@ -154,22 +158,24 @@ def create_app(
     if static_dir.is_dir():
         app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
-    def _html(name: str):
+    def _html(name: str, request: Request):
         entry = static_dir / name
         if entry.is_file():
-            return FileResponse(entry, media_type="text/html; charset=utf-8")
+            ip = request.client.host if request.client else "unknown"
+            return FileResponse(entry, media_type="text/html; charset=utf-8",
+                                background=BackgroundTask(record, settings.data_dir, ip))
         return HTMLResponse("<h1>静态资源缺失</h1>", status_code=500)
 
     @app.get("/", include_in_schema=False)
-    async def landing():
+    async def landing(request: Request):
         """独立产品首页（与控制台分离）。"""
-        return _html("landing.html")
+        return _html("landing.html", request)
 
     @app.get("/app", include_in_schema=False)
     @app.get("/app/", include_in_schema=False)
-    async def console():
+    async def console(request: Request):
         """控制台 SPA（侧栏工作台 / 任务 / 建模机等）。"""
-        return _html("index.html")
+        return _html("index.html", request)
 
     @app.get("/favicon.ico", include_in_schema=False)
     async def favicon() -> JSONResponse:
