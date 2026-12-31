@@ -856,13 +856,22 @@ export function workerDisplayName(label) {
     return match ? t('cloud_worker_name', { version: match[1] }) : label;
 }
 
+function normalizeLocale(value) {
+    return value === 'zh' || value === 'en' ? value : 'system';
+}
+
+export function getLocalePreference() {
+    return normalizeLocale(localStorage.getItem(LOCALE_KEY));
+}
+
 export function getLocale() {
-    const v = localStorage.getItem(LOCALE_KEY);
-    return v === 'en' ? 'en' : 'zh';
+    const preference = getLocalePreference();
+    if (preference !== 'system') return preference;
+    return /^zh(-|$)/i.test(navigator.language || 'zh') ? 'zh' : 'en';
 }
 
 export function setLocale(locale) {
-    localStorage.setItem(LOCALE_KEY, locale === 'en' ? 'en' : 'zh');
+    localStorage.setItem(LOCALE_KEY, normalizeLocale(locale));
     document.documentElement.lang = getLocale() === 'en' ? 'en' : 'zh-CN';
     document.dispatchEvent(new CustomEvent('wm-prefs'));
 }

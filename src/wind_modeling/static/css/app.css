@@ -364,7 +364,7 @@ h4 {
     color: var(--text-muted);
 }
 
-.lang-switch + .lang-switch { grid-template-columns: repeat(2, 1fr); margin-top: 12px; }
+.lang-switch + .lang-switch { margin-top: 12px; }
 .lang-switch span { grid-column: 1 / -1; }
 .lang-btn {
     grid-row: 2;

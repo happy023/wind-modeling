@@ -3,7 +3,7 @@
 import api from '../api.js';
 import { el, toast } from '../ui.js';
 import { isAdmin, isLoggedIn, navigate } from '../router.js';
-import { getLocale, setLocale, getTheme, setTheme, t } from '../prefs.js';
+import { getLocalePreference, setLocale, getTheme, setTheme, t } from '../prefs.js';
 
 export function renderSettings(container) {
     if (!isLoggedIn()) {
@@ -22,8 +22,9 @@ export function renderSettings(container) {
     const localeSelect = el('select', {}, [
         el('option', { value: 'zh', text: '中文' }),
         el('option', { value: 'en', text: 'English' }),
+        el('option', { value: 'system', text: t('theme_system') }),
     ]);
-    localeSelect.value = getLocale();
+    localeSelect.value = getLocalePreference();
 
     const themeSelect = el('select', {}, [
         el('option', { value: 'system', text: t('theme_system') }),

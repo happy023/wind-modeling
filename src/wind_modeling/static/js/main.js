@@ -10,7 +10,7 @@ import {
 } from "./router.js";
 import { Pulse } from "./ws.js";
 import { toast, showContactDialog } from "./ui.js";
-import { initPrefs, t, getLocale, setLocale, getTheme, setTheme } from "./prefs.js";
+import { initPrefs, t, getLocalePreference, setLocale, getTheme, setTheme } from "./prefs.js";
 import { renderWorkbench } from "./pages/workbench.js";
 import { renderJobs } from "./pages/jobs.js";
 import { renderJobDetail } from "./pages/jobDetail.js";
@@ -71,7 +71,7 @@ async function boot() {
   const authLogout = document.getElementById("auth-logout");
 
   function applyLangSwitch() {
-    const locale = getLocale();
+    const locale = getLocalePreference();
     document.querySelectorAll("#lang-switch .lang-btn").forEach((btn) => {
       btn.setAttribute("aria-pressed", String(btn.dataset.locale === locale));
     });
@@ -237,8 +237,8 @@ async function boot() {
   document.getElementById("lang-switch")?.addEventListener("click", (event) => {
     const btn = event.target.closest(".lang-btn");
     if (!btn) return;
-    const next = btn.dataset.locale === "en" ? "en" : "zh";
-    if (next === getLocale()) return;
+    const next = btn.dataset.locale;
+    if (next === getLocalePreference()) return;
     setLocale(next);
     location.reload();
   });
