@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<project name="OhioImport">
+
+  <property environment="env"/>
+
+  <!-- BEWARE: if installroot is not already set we'll determine a default value here.
+               Thus you need to set it before this point if you want to dictate the value. -->
+  <condition property="installroot" value="${wt.home}">
+    <isset property="wt.home"/>
+  </condition>
+  <condition property="installroot" value="${wt_home}">
+    <isset property="wt_home"/>
+  </condition>
+  <condition property="installroot" value="${env.WT_HOME}">
+    <isset property="env.WT_HOME"/>
+  </condition>
+  <condition property="installroot" value="${env.wt_home}">
+    <isset property="env.wt_home"/>
+  </condition>
+  <condition property="integ_mode" value="1">
+    <equals arg1="${env.INTEG_MODE}" arg2="1"/>
+  </condition>
+
+  <!-- [JMH] set appropriate base properties around Ohio install -->
+  <property name="ohioDocumentBaseDirName" value="codebase.war"/>
+  <condition property="ohioInstall">
+    <available file="${installroot}/${ohioDocumentBaseDirName}"/>
+  </condition>
+  <condition property="documentBaseDirName" value="${ohioDocumentBaseDirName}" else="codebase">
+    <and>
+       <isset property="ohioInstall"/>
+       <not>
+          <isset property="integ_mode"/>
+       </not>
+    </and>
+  </condition>
+
+</project>

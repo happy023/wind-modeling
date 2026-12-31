@@ -71,7 +71,6 @@ foreach ($m in $ModelJava) {
 $files = @($files | Sort-Object FullName -Unique)
 if (-not $files) { throw "没有待处理模型。用法: .\modeling.ps1 <模型目录或.java>" }
 
-Add-Type -AssemblyName System.IO.Compression.FileSystem
 $id = [guid]::NewGuid().ToString('N')
 $WT = Join-Path $ROOT "work-$id"
 $save = @{}
@@ -81,7 +80,11 @@ foreach ($k in 'JAVA_HOME','WT_HOME','Path','ANT_HOME','CLASSPATH','ANT_ARGS','A
 $out = Join-Path $ROOT "output"
 if (Test-Path $out) { $out = Join-Path $ROOT "output-$id" }
 try {
-    [IO.Compression.ZipFile]::ExtractToDirectory("$ROOT\runtime.zip",$WT)
+    if (!(Test-Path -LiteralPath "$ROOT\runtime" -PathType Container)) { throw "缺少运行时目录: $ROOT\runtime" }
+    New-Item -ItemType Directory -Force -Path $WT | Out-Null
+    Get-ChildItem -LiteralPath "$ROOT\runtime" -Force | ForEach-Object {
+        Copy-Item -LiteralPath $_.FullName -Destination $WT -Recurse -Force
+    }
     foreach ($d in 'src','src_gen','lib','db\sql3','codebase\WEB-INF\lib','buildlogs','logs') {
         New-Item -ItemType Directory -Force "$WT\$d" | Out-Null
     }
@@ -115,14 +118,25 @@ try {
     } finally {Pop-Location}
     foreach ($m in $models) {
         $r=$m.Rel; $n=$m.Name
-        foreach ($file in "src_gen/$r/_$n.java","codebase/$r/$n.ClassInfo.ser","codebase/$r/$n.class","codebase/$r/_$n.class","db/sql3/$r/create_${n}_Table.sql") {
+        $src = Get-Content -LiteralPath "$WT/src/$r/$n.java" -Raw -Encoding UTF8
+        # 非持久化模型和抽象基类不要求独立建表，跳过 DDL 校验
+        $unpersistable = $src -match '@GenAsUnPersistable\b'
+        foreach ($file in "src_gen/$r/_$n.java","codebase/$r/$n.ClassInfo.ser","codebase/$r/$n.class","codebase/$r/_$n.class") {
             if (!(Test-Path "$WT/$file") -or !(Get-Item "$WT/$file").Length) {throw "Missing or empty: $file"}
         }
-        if (!(Select-String -LiteralPath "$WT/db/sql3/$r/create_${n}_Table.sql" -Pattern 'CREATE\s+TABLE' -Quiet)) {throw "Invalid DDL: $n"}
+        $abstract = $src -cmatch "(?m)^\s*(?:public\s+)?abstract\s+class\s+$n\b"
+        if (!$unpersistable -and !$abstract) {
+            $ddl = "db/sql3/$r/create_${n}_Table.sql"
+            if (!(Test-Path "$WT/$ddl") -or !(Get-Item "$WT/$ddl").Length) {throw "Missing or empty: $ddl"}
+            if (!(Select-String -LiteralPath "$WT/$ddl" -Pattern 'CREATE\s+TABLE' -Quiet)) {throw "Invalid DDL: $n"}
+        }
     }
+    $copiedPackages = New-Object "System.Collections.Generic.HashSet[string]"
     foreach ($m in $models) {
         $r=$m.Rel; $n=$m.Name
-        foreach ($pat in "src/$r/$n.java","src_gen/$r/_$n.java","codebase/$r/$n.class","codebase/$r/_$n.class","codebase/$r/$n.ClassInfo.ser","codebase/$r/$n`$*.class","codebase/$r/_$n`$*.class","db/sql3/$r/*.sql") {
+        $patterns = @("src/$r/$n.java","src_gen/$r/_$n.java","codebase/$r/$n.class","codebase/$r/_$n.class","codebase/$r/$n.ClassInfo.ser","codebase/$r/$n`$*.class","codebase/$r/_$n`$*.class")
+        if ($copiedPackages.Add($r)) { $patterns += "db/sql3/$r/*.sql" }
+        foreach ($pat in $patterns) {
             foreach ($file in (Get-ChildItem "$WT/$pat" -File)) {
                 $target=Join-Path $out ($file.FullName.Substring($WT.Length+1))
                 $null=New-Item -ItemType Directory -Force (Split-Path $target)

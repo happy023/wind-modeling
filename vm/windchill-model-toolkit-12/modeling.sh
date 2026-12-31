@@ -29,11 +29,13 @@ for home in "${candidates[@]}"; do
     fi
 done
 [[ -n $jdk ]] || fail "请安装完整的 64 位 JDK 11，设置 JAVA_HOME 或使用 --jdk 指定目录。"
-for tool in unzip bwrap; do command -v "$tool" >/dev/null || fail "缺少 $tool，请安装 unzip 和 bubblewrap。"; done
+for tool in bwrap; do command -v "$tool" >/dev/null || fail "缺少 $tool，请安装 bubblewrap。"; done
 work=$(mktemp -d "$root/work-XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 wt=$work/windchill
-unzip -q "$root/runtime.zip" -d "$wt"
+[[ -d $root/runtime ]] || fail "缺少运行时目录：$root/runtime"
+mkdir -p "$wt"
+cp -a "$root/runtime/." "$wt/"
 printf '127.0.0.1 localhost\n' > "$work/hosts"
 mkdir -p "$wt"/{logs,src_gen,db/sql3,lib,codebase/WEB-INF/lib,buildlogs}
 declare -A packages=()
@@ -77,8 +79,11 @@ for model in "${models[@]}"; do
     rel=${model%/*}
     cls=${model##*/}
     ddl="db/sql3/$rel/create_${cls}_Table.sql"
-    [[ $(realpath -e -- "$ddl") == "$wt/$ddl" && -f $ddl ]] || fail "无效路径 $ddl"
-    grep -Eiq 'CREATE[[:space:]]+TABLE' "$ddl" || fail "无效建表文件 $ddl"
+    # 非持久化模型和抽象基类不要求独立建表，跳过 DDL 校验
+    if ! grep -Eq "@GenAsUnPersistable([^A-Za-z0-9_]|$)|^[[:space:]]*(public[[:space:]]+)?abstract[[:space:]]+class[[:space:]]+$cls([^A-Za-z0-9_]|$)" "src/$model.java"; then
+        [[ $(realpath -e -- "$ddl") == "$wt/$ddl" && -f $ddl ]] || fail "无效路径 $ddl"
+        grep -Eiq 'CREATE[[:space:]]+TABLE' "$ddl" || fail "无效建表文件 $ddl"
+    fi
     for path in "src/$model.java" "src_gen/$rel/_$cls.java" "codebase/$model.class" \
         "codebase/$rel/_$cls.class" "codebase/$model.ClassInfo.ser" \
         "codebase/$model"\$*.class "codebase/$rel/_$cls"\$*.class "db/sql3/$rel/"*.sql; do
