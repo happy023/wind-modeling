@@ -46,6 +46,7 @@ class ProbeResult:
     online: bool
     latency_ms: Optional[int] = None
     error: str = ""
+    jdk_version: str = ""
 
     def to_dict(self) -> dict:
         return {
@@ -54,6 +55,7 @@ class ProbeResult:
             "online": self.online,
             "latency_ms": self.latency_ms,
             "error": self.error,
+            "jdk_version": self.jdk_version,
         }
 
 
@@ -77,7 +79,7 @@ class WorkerHealthProbe:
     async def run_once(self) -> dict[str, ProbeResult]:
         """探测全部已启用的 ssh / local 节点，返回 ``worker_id → 结果``。"""
         ssh_targets: list[tuple[str, str, str, int]] = []
-        local_targets: list[tuple[str, str, str, str]] = []  # id, label, toolkit_root
+        local_targets: list[tuple[str, str, str, str, str]] = []  # id, label, toolkit_root, java_home, jdk_version
         busy: set[str] = set()
         with self._db.read_session() as session:
             for row in self._workers.list(session):
@@ -96,7 +98,13 @@ class WorkerHealthProbe:
                 label = row.label or row.id
                 if row.kind == WorkerKind.LOCAL.value:
                     toolkit = str(getattr(server, "toolkit_root", "") or "")
-                    local_targets.append((row.id, label, toolkit, getattr(server, "java_home", "")))
+                    local_targets.append((
+                        row.id,
+                        label,
+                        toolkit,
+                        getattr(server, "java_home", ""),
+                        str(getattr(server, "jdk_version", "") or ""),
+                    ))
                 else:
                     ssh_targets.append(
                         (row.id, label, server.host, int(server.port or 22))
@@ -129,6 +137,9 @@ class WorkerHealthProbe:
             for result in collected.values():
                 if result.worker_id in busy:
                     continue
+                row = self._workers.get(session, result.worker_id)
+                if row is not None and result.jdk_version and row.jdk_version != result.jdk_version:
+                    row.jdk_version = result.jdk_version[:64]
                 reason = ""
                 if not result.online:
                     reason = (result.error or "不可达")[:200]
@@ -169,11 +180,20 @@ class WorkerHealthProbe:
                 except Exception:
                     pass
 
-    async def _probe_local(self, worker_id: str, label: str, toolkit_root: str, java_home: str = "") -> ProbeResult:
+    async def _probe_local(
+        self,
+        worker_id: str,
+        label: str,
+        toolkit_root: str,
+        java_home: str = "",
+        jdk_version: str = "",
+    ) -> ProbeResult:
         ok, reason = await asyncio.to_thread(toolkit_is_ready, toolkit_root, java_home)
         if ok:
-            return ProbeResult(worker_id, label, online=True, latency_ms=0)
-        return ProbeResult(worker_id, label, online=False, error=reason or "工具包不可用")
+            return ProbeResult(worker_id, label, online=True, latency_ms=0, jdk_version=jdk_version)
+        return ProbeResult(
+            worker_id, label, online=False, error=reason or "工具包不可用", jdk_version=jdk_version
+        )
 
     def stats(self) -> dict:
         return {

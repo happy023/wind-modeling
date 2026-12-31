@@ -51,6 +51,14 @@ function codeStateMeta(state) {
     };
 }
 
+function jdkLabel(raw) {
+    const text = String(raw || '').trim();
+    if (!text) return '';
+    const legacy = /^1\.(\d+)(?:\.\d+)?(?:_(\d+))?/.exec(text);
+    if (legacy) return `JDK ${legacy[1]}${legacy[2] ? `u${legacy[2]}` : ''}`;
+    return `JDK ${text}`;
+}
+
 /** 接入表单预置：选版本后填节点名 / WT_HOME 推荐值。 */
 const WC_PRESETS = [
     { version: '10.2', wt_home: '/ptc/Windchill_10.2/Windchill' },
@@ -644,6 +652,7 @@ export function renderWorkers(container) {
             t('col_source'),
             t('col_status'),
             t('col_wc'),
+            t('col_jdk'),
             t('col_os'),
             t('col_concurrency'),
             t('col_current_job'),
@@ -677,6 +686,15 @@ export function renderWorkers(container) {
                     text: version,
                 }),
             )),
+            el('td', {}, [
+                caps.jdk_version
+                    ? el('span', {
+                        class: 'badge',
+                        text: jdkLabel(caps.jdk_version),
+                        title: `JDK ${caps.jdk_version}`,
+                    })
+                    : el('span', { class: 'faint', text: t('none_dash') }),
+            ]),
             el('td', { text: caps.os || t('none_dash') }),
             el('td', { class: 'num', text: caps.concurrency ?? 1 }),
             el('td', {}, [

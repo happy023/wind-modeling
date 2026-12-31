@@ -130,6 +130,7 @@ class WorkerCapabilities:
     os: str = "linux"
     wt_home: str = ""
     concurrency: int = 1  # 仅 local 支持配置并发
+    jdk_version: str = ""
 
     def supports(self, requested_version: Optional[str]) -> bool:
         return version_matches(self.wc_versions, requested_version)
@@ -140,6 +141,7 @@ class WorkerCapabilities:
             "os": self.os,
             "wt_home": self.wt_home,
             "concurrency": max(1, int(self.concurrency)),
+            "jdk_version": self.jdk_version,
         }
 
     @classmethod
@@ -153,6 +155,7 @@ class WorkerCapabilities:
             os=str(data.get("os") or "linux").strip().lower() or "linux",
             wt_home=str(data.get("wt_home") or "").strip(),
             concurrency=max(1, int(data.get("concurrency") or 1)),
+            jdk_version=str(data.get("jdk_version") or "").strip(),
         )
 
 

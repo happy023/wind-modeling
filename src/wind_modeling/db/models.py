@@ -69,6 +69,7 @@ class WorkerRow(Base):
     os_type: Mapped[str] = mapped_column(String(16), nullable=False, default="linux")
     wt_home: Mapped[str] = mapped_column(String(512), nullable=False, default="")
     concurrency: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    jdk_version: Mapped[str] = mapped_column(String(64), nullable=False, default="")
 
     # ---- 运行态 ----
     current_job_id: Mapped[str | None] = mapped_column(

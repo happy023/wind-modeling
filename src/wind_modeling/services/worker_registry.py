@@ -241,6 +241,8 @@ class WorkerRegistry:
                 row.os_type = capabilities.os
                 row.wt_home = capabilities.wt_home or row.wt_home
                 row.concurrency = max(1, capabilities.concurrency)
+                if capabilities.jdk_version:
+                    row.jdk_version = capabilities.jdk_version
                 # 停用是管理员的遏制手段：不得被注册/心跳路径静默复活
                 if row.enabled:
                     row.status = WorkerStatus.ONLINE.value

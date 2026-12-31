@@ -85,3 +85,28 @@ servers:
     assert loaded.get("unknown").wc_versions == ("*",)  # 推断不出则通配
     assert loaded.get("wc10").concurrency == 1
     assert loaded.get("wc11").kind == "ssh"
+
+
+def test_local_server_detects_jdk_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    jdk = tmp_path / "jdk8"
+    jdk.mkdir()
+    (jdk / "release").write_text('JAVA_VERSION="1.8.0_462"\n', encoding="utf-8")
+    toolkit = tmp_path / "kit"
+    toolkit.mkdir()
+    cfg = tmp_path / "modeling.servers.yaml"
+    cfg.write_text(
+        """
+servers:
+  local-wc11:
+    kind: local
+    toolkit_root: ./kit
+    java_home: ./jdk8
+    wc_versions: ["11.0"]
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("WIND_MODELING_SERVERS", str(cfg))
+    loaded = load_servers()
+    assert loaded.get("local-wc11").jdk_version == "1.8.0_462"
+    pub = list_modeling_servers()
+    assert pub["servers"][0]["jdk_version"] == "1.8.0_462"

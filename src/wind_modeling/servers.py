@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -51,6 +52,60 @@ def _infer_wc_versions(path_hint: str, declared: Any) -> tuple[str, ...]:
     return ("*",)
 
 
+def _read_jdk_version_from_release(home: Path) -> str:
+    release = home / "release"
+    if not release.is_file():
+        return ""
+    try:
+        match = re.search(r'JAVA_VERSION\s*=\s*"([^"]+)"', release.read_text(errors="replace"))
+    except OSError:
+        return ""
+    return match.group(1).strip() if match else ""
+
+
+def _probe_jdk_version(home: Path) -> str:
+    binary = home / "bin" / ("java.exe" if os.name == "nt" else "java")
+    if not binary.is_file():
+        return ""
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        proc = subprocess.run(
+            [str(binary), "-version"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=3,
+            creationflags=creationflags,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    match = re.search(r'version "([^"]+)"', (proc.stderr or "") + (proc.stdout or ""))
+    return match.group(1).strip() if match else ""
+
+
+def detect_jdk_version(java_home: str = "", toolkit_root: str = "") -> str:
+    """读取本机 JDK 版本字符串（如 ``1.8.0_462`` / ``11.0.25``），探测失败返回空串。
+
+    优先 java_home，其次工具包内捆绑的 jdk1.8 / jdk，最后 JAVA_HOME 环境变量。
+    先读 release 文件，没有再执行 ``java -version``。
+    """
+    candidates: list[Path] = []
+    if java_home:
+        candidates.append(Path(os.path.expandvars(java_home)).expanduser())
+    if toolkit_root:
+        root = Path(os.path.expandvars(toolkit_root)).expanduser()
+        candidates.extend([root / "jdk1.8", root / "jdk"])
+    env_home = os.environ.get("JAVA_HOME", "").strip()
+    if env_home and not java_home:
+        candidates.append(Path(env_home))
+    for home in candidates:
+        version = _read_jdk_version_from_release(home) or _probe_jdk_version(home)
+        if version:
+            return version
+    return ""
+
+
 @dataclass(frozen=True, slots=True)
 class ModelingServer:
     id: str
@@ -68,6 +123,7 @@ class ModelingServer:
     wc_versions: tuple[str, ...] = ("*",)  # 该机能产出哪些 Windchill 版本的 class
     concurrency: int = 1  # Windchill 不支持并发，默认 1
     enabled: bool = True
+    jdk_version: str = ""  # JDK 版本（local 自动探测，ssh 可在 yaml 声明）
 
     def display_label(self) -> str:
         return (self.label or self.id).strip() or self.id
@@ -92,6 +148,7 @@ class ModelingServer:
             "timeout": self.timeout,
             "wc_versions": list(self.wc_versions),
             "concurrency": self.concurrency,
+            "jdk_version": self.jdk_version,
             "enabled": self.enabled,
         }
 
@@ -197,6 +254,7 @@ def _parse_server(sid: str, raw: dict[str, Any], base: Path) -> ModelingServer:
     label = str(raw.get("label") or sid).strip()
     timeout = int(raw.get("timeout") or 60)
     declared_versions = raw.get("wc_versions", raw.get("wc_version"))
+    declared_jdk = str(raw.get("jdk_version") or "").strip()
     enabled = bool(raw.get("enabled", True))
     concurrency = max(1, int(raw.get("concurrency") or 1))
 
@@ -206,6 +264,7 @@ def _parse_server(sid: str, raw: dict[str, Any], base: Path) -> ModelingServer:
             raise ValueError(f"servers.{sid}（kind=local）缺少字段: toolkit_root")
         toolkit_path = (base / Path(os.path.expandvars(toolkit_root)).expanduser()).resolve()
         java = os.path.expandvars(str(raw.get("java_home") or "").strip())
+        resolved_java_home = str((base / Path(java).expanduser()).resolve()) if java else ""
         wt_home = str(raw.get("wt_home") or "").strip() or str(toolkit_path / "windchill")
         os_name = str(raw.get("os") or "windows").strip().lower() or "windows"
         version_hint = f"{toolkit_root} {wt_home}"
@@ -218,13 +277,14 @@ def _parse_server(sid: str, raw: dict[str, Any], base: Path) -> ModelingServer:
             password="",
             wt_home=wt_home,
             toolkit_root=str(toolkit_path),
-            java_home=str((base / Path(java).expanduser()).resolve()) if java else "",
+            java_home=resolved_java_home,
             port=0,
             timeout=timeout,
             os=os_name,
             wc_versions=_infer_wc_versions(version_hint, declared_versions),
             concurrency=concurrency,
             enabled=enabled,
+            jdk_version=declared_jdk or detect_jdk_version(resolved_java_home, str(toolkit_path)),
         )
 
     host = str(raw.get("host") or "").strip()
@@ -260,6 +320,7 @@ def _parse_server(sid: str, raw: dict[str, Any], base: Path) -> ModelingServer:
         wc_versions=_infer_wc_versions(wt_home, declared_versions),
         concurrency=concurrency,
         enabled=enabled,
+        jdk_version=declared_jdk,
     )
 
 

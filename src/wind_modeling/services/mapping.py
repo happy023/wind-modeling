@@ -38,6 +38,7 @@ def worker_to_domain(row: WorkerRow) -> Worker:
                 "os": row.os_type,
                 "wt_home": row.wt_home,
                 "concurrency": row.concurrency,
+                "jdk_version": getattr(row, "jdk_version", "") or "",
             }
         ),
         enabled=bool(row.enabled),

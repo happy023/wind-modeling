@@ -24,7 +24,7 @@ from .session import Database
 
 __all__ = ["CURRENT_VERSION", "current_version", "upgrade"]
 
-_CURRENT_SCHEMA_VERSION = 10
+_CURRENT_SCHEMA_VERSION = 11
 
 
 def CURRENT_VERSION() -> int:  # noqa: N802 - 保持与常量语义一致的可读名字
@@ -160,6 +160,11 @@ def _v10_admissions(db: Database) -> None:
             session.add(AdmissionRow(id="guard", job="", owner="", address=""))
 
 
+def _v11_worker_jdk_version(db: Database) -> None:
+    """workers.jdk_version：建模机 JDK 版本（local 自动探测，其余可在 yaml 声明）。"""
+    _add_column(db, "workers", "jdk_version", "VARCHAR(64) NOT NULL DEFAULT ''")
+
+
 #: 版本化步骤：``(目标版本, 执行函数)``，按序执行，可重复调用
 _STEPS: list[tuple[int, Callable[[Database], None]]] = [
     (1, _v1_initial),
@@ -172,6 +177,7 @@ _STEPS: list[tuple[int, Callable[[Database], None]]] = [
     (8, _v8_job_encoding_cleanup),
     (9, _v9_cleanup_prefix_defaults),
     (10, _v10_admissions),
+    (11, _v11_worker_jdk_version),
 ]
 
 

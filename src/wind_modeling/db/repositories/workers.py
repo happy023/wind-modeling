@@ -62,6 +62,7 @@ class WorkerRepository:
                 os=(server.os or default_os).strip().lower() or default_os,
                 wt_home=server.wt_home,
                 concurrency=max(1, int(server.concurrency or 1)),
+                jdk_version=str(getattr(server, "jdk_version", "") or "").strip(),
             )
             row = self.get_by_source_key(session, source_key)
             if row is None:
@@ -76,6 +77,7 @@ class WorkerRepository:
                     os_type=caps.os,
                     wt_home=caps.wt_home,
                     concurrency=caps.concurrency,
+                    jdk_version=caps.jdk_version,
                     current_job_id=None,
                     last_heartbeat=utcnow(),
                     secret_ref=f"servers.yaml:{server.id}",
@@ -93,6 +95,7 @@ class WorkerRepository:
                 row.os_type = caps.os
                 row.wt_home = caps.wt_home
                 row.concurrency = caps.concurrency
+                row.jdk_version = caps.jdk_version
                 row.enabled = bool(server.enabled)
                 row.note = note
                 row.updated_at = utcnow()
@@ -132,6 +135,7 @@ class WorkerRepository:
             os_type=capabilities.os,
             wt_home=capabilities.wt_home,
             concurrency=max(1, capabilities.concurrency),
+            jdk_version=capabilities.jdk_version,
             current_job_id=None,
             last_heartbeat=utcnow(),
             secret_ref=f"agent-key:{worker_id}",
