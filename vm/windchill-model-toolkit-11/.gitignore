@@ -1,0 +1,5 @@
+# runtime/ 为受版本控制的运行时文件，覆盖仓库根 .gitignore 的 lib/、MANIFEST 与 build/ 规则
+!runtime/ant/lib/
+!runtime/codebase/wt/fc/manifest/
+!runtime/**/build/
+!runtime/**/build/**
