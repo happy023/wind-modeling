@@ -1649,6 +1649,19 @@ td.num {
     font-size: 12px;
 }
 
+.mon-version-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 6px 0;
+    font-size: 12px;
+}
+
+.mon-version-row + .mon-version-row {
+    border-top: 1px solid var(--border);
+}
+
 .progress-row .bar {
     flex: 1;
 }

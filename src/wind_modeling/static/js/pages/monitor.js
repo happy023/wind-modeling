@@ -69,17 +69,15 @@ export function renderMonitor(container) {
         }
         entries.forEach(([version, statuses]) => {
             const total = Object.values(statuses).reduce((sum, value) => sum + value, 0);
-            versionHost.append(el('div', { style: 'margin-bottom:12px' }, [
-                el('div', { class: 'progress-row' }, [
-                    versionBadge(version === 'null' ? null : version, version === 'null' ? t('auto') : version),
-                    el('span', { class: 'spacer' }),
-                    el('span', { class: 'mono faint', text: t('wb_total_n', { n: total }) }),
-                ]),
-                el('div', { class: 'row row-wrap', style: 'margin-top:6px;gap:6px' },
+            versionHost.append(el('div', { class: 'mon-version-row' }, [
+                versionBadge(version === 'null' ? null : version, version === 'null' ? t('auto') : version),
+                el('span', { class: 'row row-wrap', style: 'gap:6px' },
                     Object.entries(statuses).map(([status, count]) => el('span', {
                         class: 'badge',
                         text: `${labelOf(status)} ${count}`,
                     }))),
+                el('span', { class: 'spacer' }),
+                el('span', { class: 'mono faint', text: t('wb_total_n', { n: total }) }),
             ]));
         });
     }
