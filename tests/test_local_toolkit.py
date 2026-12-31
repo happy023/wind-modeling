@@ -138,6 +138,14 @@ def test_toolkit_is_ready(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     assert toolkit_is_ready(toolkit) == (True, "")
 
 
+def test_toolkit_is_ready_extracted_runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    toolkit = _write_toolkit(tmp_path / "windchill-model-toolkit-11")
+    (toolkit / "runtime").mkdir()
+    (toolkit / "jdk1.8/bin/java.exe").touch()
+    monkeypatch.setattr("wind_modeling.execution.local_backend._WINDOWS", True)
+    assert toolkit_is_ready(toolkit, str(toolkit / "jdk1.8")) == (True, "")
+
+
 class _Callbacks:
     def __init__(self) -> None:
         self.steps: list[str] = []
@@ -157,8 +165,8 @@ class _Callbacks:
         self.finished.append({"ok": False, "error": reason, "step": "lost"})
 
 
-@pytest.mark.parametrize("portable", [False, True])
-def test_local_backend_runs_and_collects(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, portable: bool) -> None:
+@pytest.mark.parametrize("layout", ["legacy", "runtime", "zip"])
+def test_local_backend_runs_and_collects(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, layout: str) -> None:
     toolkit = _write_toolkit(tmp_path / "kit")
     upload = tmp_path / "upload"
     upload.mkdir()
@@ -166,8 +174,13 @@ def test_local_backend_runs_and_collects(tmp_path: Path, monkeypatch: pytest.Mon
         "package ext.app;\npublic class Foo {}\n", encoding="utf-8"
     )
     result_dir = tmp_path / "result"
+    portable = layout != "legacy"
 
-    if portable:
+    if layout == "runtime":
+        (toolkit / "runtime").mkdir()
+        (toolkit / "runtime" / "marker.txt").write_text("runtime", encoding="utf-8")
+        (toolkit / "jdk1.8/bin/java.exe").touch()
+    elif layout == "zip":
         (toolkit / "runtime.zip").write_bytes(b"test archive")
         (toolkit / "jdk1.8/bin/java.exe").touch()
     captured: dict[str, object] = {}
@@ -176,7 +189,10 @@ def test_local_backend_runs_and_collects(tmp_path: Path, monkeypatch: pytest.Mon
         captured["cmd"] = cmd
         work = Path(kwargs["cwd"])
         assert work != toolkit
-        if portable:
+        if layout == "runtime":
+            assert (work / "runtime" / "marker.txt").read_text(encoding="utf-8") == "runtime"
+            assert (work / "inputs/0/Foo.java").read_bytes() == (upload / "Foo.java").read_bytes()
+        elif layout == "zip":
             assert (work / "runtime.zip").read_bytes() == b"test archive"
             assert (work / "inputs/0/Foo.java").read_bytes() == (upload / "Foo.java").read_bytes()
         output = work / ("output" if portable else "dist")

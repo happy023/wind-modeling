@@ -84,12 +84,22 @@ def _terminate_tree(proc: subprocess.Popen) -> None:
             proc.terminate()
 
 
+def _portable_runtime(root: Path) -> str | None:
+    """返回便携运行时的形态：展开目录 runtime/ 或旧归档 runtime.zip。"""
+    if (root / "runtime").is_dir():
+        return "dir"
+    if (root / "runtime.zip").is_file():
+        return "zip"
+    return None
+
+
 def toolkit_is_ready(toolkit_root: str | Path, java_home: str = "") -> tuple[bool, str]:
     """本机工具包是否可执行（路径齐全）。按宿主平台检查入口。"""
     root = Path(toolkit_root)
     if not root.is_dir():
         return False, f"工具包目录不存在: {root}"
-    if (root / "runtime.zip").is_file():
+    runtime_kind = _portable_runtime(root)
+    if runtime_kind:
         script = root / ("modeling.ps1" if _WINDOWS else "modeling.sh")
         if not script.is_file():
             return False, f"缺少入口 {script}"
@@ -110,7 +120,8 @@ def toolkit_is_ready(toolkit_root: str | Path, java_home: str = "") -> tuple[boo
                 if allowed and major not in allowed:
                     return False, f"需要 JDK {' 或 '.join(allowed)}，当前为 {version[1]}"
         if not _WINDOWS:
-            for binary in ("bash", "unzip", "bwrap"):
+            required = ("bash", "unzip", "bwrap") if runtime_kind == "zip" else ("bash", "bwrap")
+            for binary in required:
                 if not shutil.which(binary):
                     return False, f"缺少 {binary}"
         return True, ""
@@ -281,12 +292,16 @@ class LocalExecutionBackend:
             step = JobStep.GENERATE
             self._callbacks.on_step(task.job_id, JobStep.GENERATE)
             self._emit(task, "info", "运行离线建模 …", JobStep.GENERATE)
-            portable = (toolkit_root / "runtime.zip").is_file()
+            runtime_kind = _portable_runtime(toolkit_root)
+            portable = runtime_kind is not None
             if portable:
                 script = "modeling.ps1" if _WINDOWS else "modeling.sh"
                 content = (toolkit_root / script).read_bytes()
                 (work / script).write_bytes(content.replace(b"\r\n", b"\n"))
-                shutil.copyfile(toolkit_root / "runtime.zip", work / "runtime.zip")
+                if runtime_kind == "dir":
+                    shutil.copytree(toolkit_root / "runtime", work / "runtime")
+                else:
+                    shutil.copyfile(toolkit_root / "runtime.zip", work / "runtime.zip")
                 encoding = (task.extra or {}).get("encoding") or "utf-8"
                 if encoding.lower() in ("utf-8", "utf8"):
                     encoding = "utf-8-sig"
@@ -342,7 +357,7 @@ class LocalExecutionBackend:
             # PositionalParameterNotFound；改用 -Command 显式传 -ModelJava @(...).
             files_literal = ", ".join(_ps_single_quoted(path) for path in java_files)
             command = f"& {_ps_single_quoted(script)} -ModelJava @({files_literal})"
-            if handle.java_home and (toolkit_root / "runtime.zip").exists():
+            if handle.java_home and _portable_runtime(toolkit_root) is not None:
                 command += f" -JDK {_ps_single_quoted(handle.java_home)}"
             cmd = [
                 "powershell.exe",

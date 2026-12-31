@@ -13,7 +13,7 @@
 
 ## 注解处理与执行边界复核
 
-12.1 工具包 runtime.zip 的 bin/tools.xml 为 javac 指定 processorpath。处理器运行与上传类执行是两个不同问题。未确认注解注入或任意代码执行，后续 SQL 生成是否初始化上传类尚不明确。Linux modeling.sh 以清空的环境和 bwrap --unshare-all 运行 Ant，已有隔离措施。生产平台、实际脚本及资源限制尚未核实，不能将该结论推广到 Windows 或其他后端。
+12.1 工具包 runtime 目录的 bin/tools.xml 为 javac 指定 processorpath。处理器运行与上传类执行是两个不同问题。未确认注解注入或任意代码执行，后续 SQL 生成是否初始化上传类尚不明确。Linux modeling.sh 以清空的环境和 bwrap --unshare-all 运行 Ant，已有隔离措施。生产平台、实际脚本及资源限制尚未核实，不能将该结论推广到 Windows 或其他后端。
 
 ## 统计选型
 

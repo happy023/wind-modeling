@@ -43,7 +43,7 @@
 
 ![离线建模机任务详情：四步流水线、生成结果与实时日志](docs/images/offline-modeling-task.png)
 
-仓库已包含三个版本的 runtime.zip 及双平台脚本。先按[部署说明](docs/DEPLOY.md)安装外部 JDK。示例配置默认启用三台离线节点，以下为其中一台。
+仓库已包含三个版本的展开运行时目录 `runtime/` 及双平台脚本。先按[部署说明](docs/DEPLOY.md)安装外部 JDK。示例配置默认启用三台离线节点，以下为其中一台。
 
 ```yaml
 default: local-wc11
@@ -58,7 +58,7 @@ servers:
 ```
 
 - 路径相对于 YAML 所在目录解析。java_home 可直接填目录，也可省略并使用 JAVA_HOME 或 PATH。
-- 每个任务在系统临时目录中单独解压和编译，产物按任务保存。用 concurrency 设置单节点上限，默认 1。
+- 每个任务在系统临时目录中单独复制运行时并编译，产物按任务保存。用 concurrency 设置单节点上限，默认 1。
 - 提交时在工作台**选定该机**；忙碌/离线则等待，不会改派到其它节点
 - 源码编码按任务自动识别 utf-8 / gbk（同单不可混传）
 
@@ -67,7 +67,7 @@ servers:
 ## 启动平台
 
 ```bash
-# 1. 安装（Python 3.10+，先设置 JAVA8_HOME / JAVA11_HOME，Linux 安装 unzip 和 bubblewrap）
+# 1. 安装（Python 3.10+，先设置 JAVA8_HOME / JAVA11_HOME，Linux 安装 bubblewrap）
 pip install -e ".[server]"
 
 # 2. 登记建模机（复制示例；主推先配 kind: local 的离线工具包）

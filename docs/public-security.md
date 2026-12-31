@@ -5,7 +5,7 @@
 ## 升级前
 
 1. 备份数据库、配置和需要保留的结果。停止旧服务后升级代码和三套 modeling.sh，避免旧脚本忽略堆参数。启动自动迁移至 schema 10，新增 admissions 表和任务保留标记。旧任务首次手动重试后才进入清理范围。
-2. 以运行 Hub 的非特权账号配置 Bubblewrap、unzip、对应 JDK、systemd 用户管理器和 cgroup v2。建议用用户服务运行 Hub，确保服务账号退出登录后仍有用户管理器且 cpu、memory、pids 已委派。在与服务相同的环境、仓库根目录执行以下检查。
+2. 以运行 Hub 的非特权账号配置 Bubblewrap、对应 JDK、systemd 用户管理器和 cgroup v2。建议用用户服务运行 Hub，确保服务账号退出登录后仍有用户管理器且 cpu、memory、pids 已委派。在与服务相同的环境、仓库根目录执行以下检查。
 
    ```bash
    bwrap --unshare-all --die-with-parent --cap-drop ALL --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib64 /lib64 /usr/bin/true
