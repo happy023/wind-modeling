@@ -351,6 +351,10 @@ function translateText(text) {
 }
 
 export function platformMessage(text) {
-    if (typeof text !== 'string' || !/[\u3400-\u9fff]/.test(text) || getLocale() !== 'en') return text;
+    if (typeof text !== 'string' || !/[\u3400-\u9fff]/.test(text)) return text;
+    if (getLocale() !== 'en') {
+        return text.replace(/^已派发给建模机「(.+)」（版本 (.+)）$/, (_, name, version) =>
+            `已派发给建模机「${workerDisplayName(name)}」（版本 ${version}）`);
+    }
     return translateText(text);
 }

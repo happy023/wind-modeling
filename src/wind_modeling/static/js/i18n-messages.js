@@ -237,7 +237,7 @@ globalThis.WM_STRINGS = {
         wb_offline_wait: '建模机「{name}」当前离线：提交后将排队等待该机，不会改派其它节点。',
         wb_prev_unavailable: '上次的建模机「{name}」已不可用，请重新选择。',
         wb_no_available: '当前没有可用建模机，请先在「建模机」页接入或启用节点。',
-        cloud_worker_name: '云端 Windchill {version} 离线建模机',
+        cloud_worker_name: '云端 Windchill {version} 建模工具包',
         wb_option_kind: '{name} · Windchill {ver}（{kind}）',
         wb_option_kind_nover: '{name}（{kind}）',
 
@@ -689,7 +689,7 @@ globalThis.WM_STRINGS = {
         wb_offline_wait: 'Worker “{name}” is offline: the job will wait for it and will not be reassigned.',
         wb_prev_unavailable: 'Previous worker “{name}” is unavailable; please select again.',
         wb_no_available: 'No workers available. Enable or connect one on the Workers page.',
-        cloud_worker_name: 'Cloud Windchill {version} Offline Worker',
+        cloud_worker_name: 'Cloud Windchill {version} Modeling Toolkit',
         wb_option_kind: '{name} · Windchill {ver} ({kind})',
         wb_option_kind_nover: '{name} ({kind})',
 

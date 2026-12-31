@@ -99,6 +99,7 @@ def test_local_server_detects_jdk_version(tmp_path: Path, monkeypatch: pytest.Mo
 servers:
   local-wc11:
     kind: local
+    label: 云端 WC11 离线建模机
     toolkit_root: ./kit
     java_home: ./jdk8
     wc_versions: ["11.0"]
@@ -110,3 +111,4 @@ servers:
     assert loaded.get("local-wc11").jdk_version == "1.8.0_462"
     pub = list_modeling_servers()
     assert pub["servers"][0]["jdk_version"] == "1.8.0_462"
+    assert pub["servers"][0]["label"] == "云端 Windchill 11 建模工具包"

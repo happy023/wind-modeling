@@ -6,7 +6,7 @@ Turn “pull a Windchill model” into an online service with **version choice, 
 
 **Use online:** [https://wind-modeling.okcode.cn/](https://wind-modeling.okcode.cn/)
 
-- **Recommended: Offline modeling worker (`kind: local`)**: Hub runs a local offline toolkit (no VM / SSH / Agent). Upload `.java` → produce class / ClassInfo / SQL, with full progress and results on the job detail page
+- **Recommended: Modeling Toolkit (`kind: local`)**: Hub runs a local offline toolkit (no VM / SSH / Agent). Upload `.java` → produce class / ClassInfo / SQL, with full progress and results on the job detail page
 - **Versioned workers**: Submitting a job **requires picking a modeling machine** (and its Windchill version). The scheduler dispatches only to that node; if it is busy or offline, the job waits — it is never reassigned to another machine
 - **Queue instead of reject**: Local workers use configurable concurrency. Each SSH or Agent worker runs one job at a time.
 - **Two more worker types** (when you need a full Windchill environment):
@@ -27,19 +27,19 @@ Browser ──HTTP/WS──▶  Hub (this platform)  ──local call──▶  
 
 ---
 
-## Recommended: Offline modeling worker
+## Recommended: Modeling Toolkit
 
 No full Windchill VM required: place the offline toolkit on the Hub host (Windows or Linux), register `kind: local` in `modeling.servers.yaml`, and the platform invokes the toolkit directly.
 
-| | Offline worker (recommended) | SSH / Agent |
+| | Modeling Toolkit (recommended) | SSH / Agent |
 |---|---|---|
 | Dependencies | Local toolkit directory | Full Windchill + network |
 | Credentials | No SSH / no Agent keys | SSH password or Agent pairing |
 | Best for | Day-to-day modeling, shared cloud toolkits | When you must model against a real WC env |
 
-Job detail example (finished run on “Cloud WC11 Offline Modeling Machine” — logs, artifacts, download):
+Job detail example (finished run on “Cloud Windchill 11 Modeling Toolkit” — logs, artifacts, download):
 
-![Offline modeling job detail: four-step pipeline, generated results, and live logs](docs/images/offline-modeling-task.png)
+![Modeling Toolkit job detail: four-step pipeline, generated results, and live logs](docs/images/offline-modeling-task.png)
 
 Copy modeling.servers.example.yaml next to the vm directory. Set JAVA8_HOME for WC 10.2 and 11.0 and JAVA11_HOME for 12.1. Linux needs Bash and bubblewrap. Each local job runs in its own temporary directory. Set concurrency per worker (default 1). Relative paths resolve from the YAML directory.
 
@@ -103,13 +103,13 @@ servers:
 - Restart after editing the yaml (`wind-modeling-server --sync-only` syncs without serving)
 - Machines removed from yaml are disabled automatically (historical job links kept)
 - You can also temporarily disable / change version capabilities on the Workers page without editing the file
-- For offline toolkit (`kind: local`), see **Recommended: Offline modeling worker** above
+- For offline toolkit (`kind: local`), see **Recommended: Modeling Toolkit** above
 
 ---
 
 ## Self-hosted Agent (optional)
 
-Use when the modeling machine sits behind NAT / a private network, or you do not want to hand SSH passwords to the Hub. Prefer the offline worker for day-to-day modeling.
+Use when the modeling machine sits behind NAT / a private network, or you do not want to hand SSH passwords to the Hub. Prefer the modeling toolkit for day-to-day modeling.
 
 **Onboarding**
 

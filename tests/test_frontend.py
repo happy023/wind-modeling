@@ -177,12 +177,15 @@ globalThis.document = { documentElement: {}, dispatchEvent() {} };
 globalThis.window = { matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }) };
 globalThis.CustomEvent = class CustomEvent { constructor() {} };
 const { platformMessage } = await import(process.argv[1]);
+const { workerDisplayName } = await import(new URL('./prefs.js', process.argv[1]));
+if (workerDisplayName('云端 Windchill 12.1 建模工具包') !== 'Cloud Windchill 12.1 Modeling Toolkit') process.exit(3);
+if (workerDisplayName('自定义建模机') !== '自定义建模机') process.exit(4);
 const cases = [
   ['文件就位，进入排队', 'Files ready. Job queued.'],
   ['已接收 2 个文件，识别到 1 个模型类（源码编码 gbk），等待空闲建模机',
    'Files received: 2. Model classes found: 1. Source encoding: gbk. Waiting for an available worker.'],
   ['已派发给建模机「云端 Windchill 11.0 离线建模机」（版本 自动）',
-   'Dispatched to Cloud Windchill 11.0 Offline Worker (version: Auto)'],
+   'Dispatched to Cloud Windchill 11.0 Modeling Toolkit (version: Auto)'],
   ['校验本机工具包: /opt/wc11-offline', 'Checking local toolkit: /opt/wc11-offline'],
   ['待建模 1 个类: ExampleItem.java', 'Classes to model (1): ExampleItem.java'],
   ['运行离线建模 …', 'Running offline modeling…'],
@@ -203,6 +206,8 @@ for (const [input, expected] of cases) {
   }
 }
 store['wm.locale'] = 'zh';
+if (platformMessage('已派发给建模机「云端 WC10.2 离线建模机」（版本 自动）') !==
+    '已派发给建模机「云端 Windchill 10.2 建模工具包」（版本 自动）') process.exit(5);
 if (platformMessage('文件就位，进入排队') !== '文件就位，进入排队') process.exit(2);
 """
     module = (STATIC_DIR / "js" / "messages.js").resolve().as_uri()

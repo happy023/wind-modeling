@@ -224,7 +224,7 @@ tests/test_wind_modeling_skill.py   新增测试（不改任何现有测试）
   提交 → 超时退出码 3 → 等待成功并下载 3 个产物 → 重复下载幂等 → 改本地文件后被覆盖保护拦下 →
   日志 / 本机记录 / 取消 / 护栏，全部符合预期。这条是解耦前跑的；解耦后的提交路径由上面的契约测试覆盖。
 - **公网实测**（2026-12-13，用户指定的 `MPMDrawing.java` 单文件）：任务
-  `01M9NGN5G6G1J2F3ASHNKJHJ2J` 在「云端 WC11 离线建模机」（WC 11.0）上 `succeeded`，约 31 秒；
+  `01M9NGN5G6G1J2F3ASHNKJHJ2J` 在「云端 Windchill 11 建模工具包」（WC 11.0）上 `succeeded`，约 31 秒；
   取回 13 个文件（`MPMDrawing.ClassInfo.ser`、`_MPMDrawing.java`、建表 / 删表 SQL 等），
   类自己的产物都只涉及 `ext.app.process.model.MPMDrawing`。
   **发现一个平台侧的问题**：4 个包级脚本带进了这次没上传的类。`Make/Drop_pkg_model_Table.sql` 引用了

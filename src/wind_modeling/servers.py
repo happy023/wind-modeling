@@ -126,7 +126,12 @@ class ModelingServer:
     jdk_version: str = ""  # JDK 版本（local 自动探测，ssh 可在 yaml 声明）
 
     def display_label(self) -> str:
-        return (self.label or self.id).strip() or self.id
+        label = (self.label or self.id).strip() or self.id
+        if self.is_local and self.label:
+            match = re.fullmatch(r"云端\s*(?:WC|Windchill)\s*(\d+(?:\.\d+)*)\s*(?:离线建模机|建模工具包)", label, re.I)
+            if match:
+                return f"云端 Windchill {match[1]} 建模工具包"
+        return label
 
     @property
     def is_local(self) -> bool:

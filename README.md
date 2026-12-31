@@ -8,7 +8,7 @@
 
 [Windchill 12.1 独立离线工具包](vm/windchill-model-toolkit-12/README.md#jdk-版本) 的 JDK 由使用者在仓库外安装。推荐 Oracle JDK 11.0.19+9-LTS-224（Windows x64），与虚拟机版本一致。
 
-- **主推：离线建模机（`kind: local`）**：Hub 本机直接调离线工具包（无需虚拟机 / SSH / Agent），上传 `.java` → 生成 class / ClassInfo / SQL，过程与结果全在任务详情页可见
+- **主推：建模工具包（`kind: local`）**：Hub 本机直接调离线工具包（无需虚拟机 / SSH / Agent），上传 `.java` → 生成 class / ClassInfo / SQL，过程与结果全在任务详情页可见
 - **多版本建模机**：提交任务时**必须指定**建模机（及对应 Windchill 版本），调度器只派给该节点；忙碌或离线则等待，不改派其它机
 - **排队而非拒绝**：离线节点可配置并发数，SSH 和 Agent 每台同时运行一个任务。满载后在所选节点排队
 - **另两种节点接入**（有完整 Windchill 环境时再用）：
@@ -29,19 +29,19 @@
 
 ---
 
-## 主推：离线建模机
+## 主推：建模工具包
 
 不依赖完整 Windchill 虚拟机：把离线工具包放到 Hub 本机（Windows / Linux 均可），在 `modeling.servers.yaml` 里登记 `kind: local`，平台直接调工具包生成产物。
 
-| 对比 | 离线建模机（主推） | SSH / Agent |
+| 对比 | 建模工具包（主推） | SSH / Agent |
 |---|---|---|
 | 依赖 | 本机工具包目录 | 完整 Windchill 环境 + 网络 |
 | 凭据 | 无 SSH / 无 Agent 密钥 | SSH 密码或 Agent 配对 |
 | 适用 | 日常拉模、云端共享工具包 | 必须对真实 WC 环境建模时 |
 
-任务详情示例（「云端 WC11 离线建模机」跑完后的日志、产物与下载）：
+任务详情示例（「云端 Windchill 11 建模工具包」跑完后的日志、产物与下载）：
 
-![离线建模机任务详情：四步流水线、生成结果与实时日志](docs/images/offline-modeling-task.png)
+![建模工具包任务详情：四步流水线、生成结果与实时日志](docs/images/offline-modeling-task.png)
 
 仓库已包含三个版本的展开运行时目录 `runtime/` 及双平台脚本。先按[部署说明](docs/DEPLOY.md)安装外部 JDK。示例配置默认启用三台离线节点，以下为其中一台。
 
@@ -120,13 +120,13 @@ servers:
 - 改了 yaml 后重启平台即可（`wind-modeling-server --sync-only` 可只做同步不启服务）
 - yaml 里删掉的机器会被自动停用（历史任务关联保留）
 - 也可以在「建模机」页面临时停用 / 改版本能力，不必改文件
-- 离线工具包（`kind: local`）写法见上文「主推：离线建模机」
+- 离线工具包（`kind: local`）写法见上文「主推：建模工具包」
 
 ---
 
 ## 自建 Agent（可选：用户把自己的建模机接进来）
 
-适合：建模机在你的内网 / NAT 后面，或你不愿把 SSH 密码交给平台。日常拉模优先用离线建模机。
+适合：建模机在你的内网 / NAT 后面，或你不愿把 SSH 密码交给平台。日常拉模优先用建模工具包。
 
 **接入步骤**
 

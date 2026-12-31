@@ -102,7 +102,7 @@ class FakeHub:
 
 def worker(
     worker_id: str = "01WC11",
-    label: str = "云端 WC11 离线建模机",
+    label: str = "云端 Windchill 11 建模工具包",
     *,
     status: str = "online",
     enabled: bool = True,
@@ -130,7 +130,7 @@ def job(job_id: str = "J1", status: str = "succeeded", **extra: Any) -> Dict[str
         "step": "done",
         "label": "Foo",
         "model_classes": ["ext.app.model.Foo"],
-        "worker_label": "云端 WC11 离线建模机",
+        "worker_label": "云端 Windchill 11 建模工具包",
         **extra,
     }
 
@@ -294,7 +294,7 @@ def test_output_is_utf8_json(cli: ModuleType, capsys, home: Path) -> None:
     hub = make_hub(cli)
     code, out, _, raw_err = run(cli, capsys, ["workers"], hub)
     assert code == 0
-    assert out["workers"][0]["label"] == "云端 WC11 离线建模机"
+    assert out["workers"][0]["label"] == "云端 Windchill 11 建模工具包"
     assert "password" not in json.dumps(out), "不应泄露服务端多返回的字段"
     assert raw_err == ""
 
@@ -476,7 +476,7 @@ def test_submit_uploads_files_as_given(cli: ModuleType, capsys, home: Path) -> N
     write_java(home, "src/ext/app/model/Empty.java", "", encoding="utf-8")
     hub.set("POST", "/api/v1/jobs", lambda query: (201, job("J1", "queued", step="pending")))
 
-    code, out, err, raw_err = run(cli, capsys, ["submit", "src", "--worker", "云端 WC11 离线建模机"], hub)
+    code, out, err, raw_err = run(cli, capsys, ["submit", "src", "--worker", "云端 Windchill 11 建模工具包"], hub)
     assert code == 0, err
     assert out["id"] == "J1" and out["local"] is True
     assert "classes" not in out and "skipped" not in out, "CLI 不自己判定模型类"
@@ -527,7 +527,7 @@ def test_worker_required_and_resolution(cli: ModuleType, capsys, home: Path) -> 
     hub.set("POST", "/api/v1/jobs", job("J2", "queued"))
     code, _, err, _ = run(cli, capsys, ["submit", "m", "--worker", "nope"], hub)
     assert code == 2 and err["error"]["code"] == "worker_not_found"
-    assert err["error"]["data"]["workers"] == [{"id": "01WC11", "label": "云端 WC11 离线建模机", "available": True}]
+    assert err["error"]["data"]["workers"] == [{"id": "01WC11", "label": "云端 Windchill 11 建模工具包", "available": True}]
     assert ("POST", "/api/v1/jobs") not in hub.paths()
 
     # yaml 里的 id（source_key 冒号后一段）也能用

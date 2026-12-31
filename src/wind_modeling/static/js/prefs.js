@@ -8,9 +8,14 @@ const THEME_KEY = 'wm.theme';
 const STRINGS = globalThis.WM_STRINGS || { zh: {}, en: {} };
 
 // 仅翻译平台默认名称，保留自定义名称和服务端标识。
+export function cloudToolkitVersion(label) {
+    const match = /^云端\s*(?:WC|Windchill)\s*(\d+(?:\.\d+)*)\s*(?:离线建模机|建模工具包)$/i.exec(label || '');
+    return match?.[1];
+}
+
 export function workerDisplayName(label) {
-    const match = /^云端\s*(?:WC|Windchill)\s*(\d+(?:\.\d+)*)\s*离线建模机$/i.exec(label || '');
-    return match ? t('cloud_worker_name', { version: match[1] }) : label;
+    const version = cloudToolkitVersion(label);
+    return version ? t('cloud_worker_name', { version }) : label;
 }
 
 function normalizeLocale(value) {

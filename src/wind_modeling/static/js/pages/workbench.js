@@ -2,7 +2,7 @@
 
 import api from '../api.js';
 import { store } from '../router.js';
-import { t, getLocale, workerDisplayName } from '../prefs.js';
+import { t, getLocale, cloudToolkitVersion, workerDisplayName } from '../prefs.js';
 import {
     el, clear, toast, formatBytes, statusBadge, versionBadge, relativeTime, confirmDialog,
 } from '../ui.js';
@@ -45,7 +45,7 @@ function workerOptionLabel(worker) {
     const ver = primaryVersion(worker);
     const kind = workerKindLabel(worker);
     const name = workerDisplayName(worker.label) || worker.id;
-    if (name !== worker.label && worker.label) return name;
+    if (cloudToolkitVersion(worker.label)) return name;
     return ver
         ? t('wb_option_kind', { name, ver, kind })
         : t('wb_option_kind_nover', { name, kind });
@@ -510,7 +510,7 @@ export function renderWorkbench(container) {
             machineSelect.value = '';
             applyWorkerSelection('');
             const was = (store.workers || []).find((item) => item.id === previous);
-            offlineHint = t('wb_prev_unavailable', { name: was?.label || previous.slice(-8) });
+            offlineHint = t('wb_prev_unavailable', { name: workerDisplayName(was?.label) || previous.slice(-8) });
         } else {
             machineSelect.value = '';
             applyWorkerSelection('');
