@@ -1,5 +1,6 @@
 /** UI 基础件：DOM 助手、格式化、Toast、Modal、状态徽标。 */
 
+import { api } from './api.js';
 import { t } from './prefs.js';
 
 export function el(tag, attrs = {}, children = []) {
@@ -206,7 +207,15 @@ export function confirmDialog({ title, message, confirmText, danger = false }) {
     });
 }
 
-export function showContactDialog({ email = '', gitee = '' } = {}) {
+export async function showContactDialog() {
+    let contact;
+    try {
+        contact = await api.contact();
+    } catch (error) {
+        toast(error.message || t('contact_load_failed'), 'error');
+        return;
+    }
+    const { contact_email: email, gitee_url: gitee } = contact;
     const root = document.getElementById('modal-root');
     clear(root);
     root.hidden = false;

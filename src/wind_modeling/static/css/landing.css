@@ -19,8 +19,16 @@ a:hover, button:hover { text-decoration: underline }
 :focus-visible { outline: 3px solid #6185e3; outline-offset: 3px }
 .brand { margin-right: auto; gap: 10px; color: inherit; font-size: 19px }
 .brand b { background: #384990; color: white; padding: 3px 9px; border-radius: 9px }
-#github { color: #1f2328; font: 700 18px/1 Arial, sans-serif; letter-spacing: -0.5px }
-#gitee img { display: block }
+.repo-link:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    color: #1f2328;
+    font: 700 16px/1 Arial, sans-serif;
+}
+.repo-link svg { width: 20px; height: 20px; fill: currentColor }
+.repo-link:hover { color: #344a9c; text-decoration: none }
 .hero {
     display: flex;
     align-items: center;
@@ -34,7 +42,7 @@ a:hover, button:hover { text-decoration: underline }
 h1, h2 { margin: 0; line-height: 1.25 }
 h1 { font-size: 34px; letter-spacing: -.03em }
 .hero p { margin: 8px 0 0; color: #52617c }
-.actions { gap: 12px }
+.actions { gap: 12px; white-space: nowrap }
 .actions a { border-radius: 8px; padding: 10px 20px; background: white; border: 1px solid #cad2e6 }
 .actions .primary { background: #384990; color: white; border-color: #384990 }
 .actions .primary:hover { background: #293b82 }
@@ -62,9 +70,24 @@ button:disabled { opacity: .5 }
 .job a:first-child { color: #182540 }
 .job a:last-child { justify-self: end }
 #history { margin-top: 20px }
-#history span { margin-left: 18px }
+#history .rate { margin-left: 18px }
 footer { justify-content: space-between; padding: 16px 0 22px; margin-top: 24px; border-top: 1px solid #dce2ed }
-footer a { white-space: nowrap }
+footer label { white-space: nowrap }
+footer select { margin-left: 4px; padding: 5px; border: 1px solid #dce2ed; border-radius: 6px; background: white; color: inherit; font: inherit }
+#contact-admin { white-space: nowrap; padding: 0; font-weight: 600 }
+.modal-root:not([hidden]) {
+    position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+    padding: 16px; background: rgba(15, 20, 32, .45);
+}
+.modal { width: min(760px, 100%); min-width: 0; max-height: 95vh; overflow: auto; background: white; border-radius: 12px }
+.modal-body { padding: 12px 14px }
+.modal h3 { margin: 0 0 12px; font-size: 16px }
+.contact-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; align-items: center; margin: 10px 0; font-size: 13px }
+.code-box { padding: 10px; border: 1px solid #dce2ed; border-radius: 8px; background: #f5f7fb; font: 12px monospace; overflow-wrap: anywhere; user-select: all }
+.modal-foot { padding: 12px 18px; border-top: 1px solid #dce2ed; text-align: right }
+.btn-primary { background: #384990; color: white; padding: 6px 16px; border-radius: 8px }
+.toast-stack { position: fixed; z-index: 110; right: 16px; top: 16px; max-width: calc(100% - 32px) }
+.toast { display: flex; align-items: center; gap: 8px; padding: 12px; margin-bottom: 8px; background: white; border-radius: 8px; box-shadow: 0 4px 18px #18254026 }
 @media (max-width: 820px) {
     .hero { flex-direction: column; gap: 18px; text-align: center; padding: 22px 10px }
     #machines { gap: 10px }
@@ -74,8 +97,8 @@ footer a { white-space: nowrap }
     nav { min-height: 56px; height: auto; padding: 8px 0 }
     .brand { font-size: 15px; gap: 5px }
     .brand b { padding: 2px 6px }
-    #github { font-size: 14px }
-    #gitee img { width: 46px; height: auto }
+    .repo-link:not([hidden]) { gap: 4px; font-size: 13px }
+    .repo-link svg { width: 16px; height: 16px }
     h1 { font-size: 26px }
     h2 { font-size: 17px }
     .hero { margin-top: 14px }
@@ -94,10 +117,18 @@ footer a { white-space: nowrap }
     footer { flex-direction: column; gap: 10px; align-items: start }
 }
 @media (max-width: 360px) {
+    .brand b { display: none }
     nav { gap: 7px; font-size: 12px }
     .brand { font-size: 14px }
-    .brand b { display: none }
+    .repo-link:not([hidden]) { font-size: 12px; gap: 3px }
     .row { gap: 6px; padding: 12px 9px }
     .hero p { font-size: 12px }
     .summary { gap: 7px }
+}
+
+@media (max-width: 440px) {
+    html:lang(en) .summary h2 { flex-basis: 100% }
+    html:lang(en) .brand { font-size: 14px }
+    html:lang(en) .brand b { display: none }
+    html:lang(en) .repo-link:not([hidden]) { font-size: 0; gap: 0; padding: 0 4px }
 }

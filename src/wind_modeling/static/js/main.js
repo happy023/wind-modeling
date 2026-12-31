@@ -245,17 +245,7 @@ async function boot() {
   document.getElementById("refresh-btn").addEventListener("click", () => {
     location.reload();
   });
-  document.getElementById("contact-admin").addEventListener("click", async () => {
-    try {
-      const contact = await api.contact();
-      showContactDialog({
-        email: contact.contact_email || "",
-        gitee: contact.gitee_url || "",
-      });
-    } catch (error) {
-      toast(error.message || t("contact_load_failed"), "error");
-    }
-  });
+  document.getElementById("contact-admin").addEventListener("click", showContactDialog);
   authLogout.addEventListener("click", async () => {
     try {
       await api.logout();
