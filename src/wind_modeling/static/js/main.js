@@ -22,21 +22,10 @@ import { renderSecurity, renderStats } from "./pages/console.js";
 import { renderUsers } from "./pages/users.js";
 
 function pageMeta(key) {
-  const map = {
-    workbench: { title: "page_workbench_title", desc: "page_workbench_desc" },
-    jobs: { title: "page_jobs_title", desc: "page_jobs_desc" },
-    workers: { title: "page_workers_title", desc: "page_workers_desc" },
-    monitor: { title: "page_monitor_title", desc: "page_monitor_desc" },
-    stats: { title: "stats", desc: "stats_desc" },
-    security: { title: "security", desc: "security_desc" },
-    users: { title: "page_users_title", desc: "page_users_desc" },
-    settings: { title: "page_settings_title", desc: "page_settings_desc" },
-    account: { title: "page_account_title", desc: "page_account_desc" },
-    login: { title: "page_login_title", desc: "page_login_desc" },
-    register: { title: "page_register_title", desc: "page_register_desc" },
-  };
-  const keys = map[key] || map.workbench;
-  return { title: t(keys.title), desc: t(keys.desc) };
+  const meta = window.WM_BOOT?.routeMeta?.[key]
+    || window.WM_BOOT?.routeMeta?.workbench
+    || { title: "page_workbench_title", desc: "page_workbench_desc" };
+  return { title: t(meta.title), desc: t(meta.desc) };
 }
 
 registerRoute("workbench", renderWorkbench);
@@ -145,14 +134,9 @@ async function boot() {
       location.hash = "#/login";
       return;
     }
-    if (name === "job-detail") {
-      pageTitle.textContent = t("page_job_detail_title");
-      pageDesc.textContent = t("page_job_detail_desc");
-    } else {
-      const meta = pageMeta(key);
-      pageTitle.textContent = meta.title;
-      pageDesc.textContent = meta.desc;
-    }
+    const meta = pageMeta(name);
+    pageTitle.textContent = meta.title;
+    pageDesc.textContent = meta.desc;
     navItems.forEach((item) =>
       item.classList.toggle("active", item.dataset.route === key),
     );

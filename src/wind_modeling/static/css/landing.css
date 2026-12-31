@@ -9,6 +9,7 @@ body {
     background: #f5f7fb;
     font: 15px/1.55 "Segoe UI", "Microsoft YaHei", sans-serif;
 }
+html.wm-shell-pending body > * { visibility: hidden }
 header { background: white; border-bottom: 1px solid #dee4ef }
 nav, main, footer { width: min(1020px, 92%); margin: 0 auto }
 main { flex: 1 0 auto }

@@ -5,10 +5,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Windchill 拉模 · 在线建模平台</title>
-    <meta name="description" content="选择 Windchill 建模机，上传 Java 源码，查看日志并下载建模结果。">
+    <meta name="description" content="选择 Windchill 建模机，上传 Java 源码，查看日志并下载建模结果。" data-i18n-content="home_description">
     <link rel="stylesheet" href="/static/css/landing.css">
     <link rel="icon"
         href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%233d4a8f'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif'>W</text></svg>">
+    <script src="/static/js/i18n-messages.js"></script>
+    <script src="/static/js/boot.js"></script>
 </head>
 
 <body>
@@ -54,7 +56,7 @@
         </section>
         <div id="history" hidden>
             <span data-i18n="home_total">全站累计任务</span> <strong id="total"></strong>
-            <span class="rate" title="成功任务数 ÷（成功任务数 + 失败任务数）"><span data-i18n="home_rate">建模成功率</span> <strong id="rate"></strong></span>
+            <span class="rate" title="成功任务数 ÷（成功任务数 + 失败任务数）" data-i18n-title="home_formula"><span data-i18n="home_rate">建模成功率</span> <strong id="rate"></strong></span>
         </div>
     </main>
     <footer>
@@ -70,6 +72,9 @@
     </footer>
     <div class="toast-stack" id="toasts" role="status"></div>
     <div class="modal-root" id="modal-root" hidden></div>
+    <script>
+        if (window.WM_BOOT) window.WM_BOOT.applyShell();
+    </script>
     <script type="module" src="/static/js/landing.js"></script>
 </body>
 </html>

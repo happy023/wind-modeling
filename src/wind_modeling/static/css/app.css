@@ -127,6 +127,11 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
+/* 首屏脚本翻译静态壳层前先隐藏内容，避免英文界面闪现中文；背景已按主题着色 */
+html.wm-shell-pending body > * {
+    visibility: hidden;
+}
+
 a {
     color: var(--primary);
     text-decoration: none;

@@ -32,8 +32,62 @@ def test_static_assets_exist() -> None:
         "css/app.css",
         "css/landing.css",
         "js/main.js",
+        "js/i18n-messages.js",
+        "js/boot.js",
     ):
         assert (STATIC_DIR / relative).is_file(), f"缺少 {relative}"
+
+
+@pytest.mark.parametrize("html_name", ["index.html", "landing.html"])
+def test_shell_translates_before_modules_and_first_paint(html_name: str) -> None:
+    """静态壳层必须在模块加载前同步翻译，并在翻译前隐藏内容，避免英文界面闪现中文。"""
+    html = (STATIC_DIR / html_name).read_text(encoding="utf-8")
+    messages_at = html.find('<script src="/static/js/i18n-messages.js"></script>')
+    boot_at = html.find('<script src="/static/js/boot.js"></script>')
+    shell_at = html.find("WM_BOOT.applyShell()")
+    module_at = html.find('<script type="module"')
+    assert 0 <= messages_at < boot_at < shell_at < module_at, (
+        f"{html_name} 首屏脚本顺序错误：文案字典 → boot.js → applyShell → module"
+    )
+    css_name = "app.css" if html_name == "index.html" else "landing.css"
+    css = (STATIC_DIR / "css" / css_name).read_text(encoding="utf-8")
+    assert "wm-shell-pending" in css, f"{css_name} 缺少首屏翻译前的隐藏规则"
+
+
+def test_static_shell_keys_exist_in_both_locales() -> None:
+    """HTML 中使用的 data-i18n* 键必须在 zh / en 字典中都存在。"""
+    script = r"""
+const fs = require('fs');
+const path = require('path');
+const { pathToFileURL } = require('url');
+const dir = process.argv[1];
+const html = ['index.html', 'landing.html']
+  .map((name) => fs.readFileSync(path.join(dir, name), 'utf8'))
+  .join('\n');
+const keys = new Set();
+for (const m of html.matchAll(/data-i18n(?:-[a-z]+)?="([^"]+)"/g)) keys.add(m[1]);
+(async () => {
+  await import(pathToFileURL(path.join(dir, 'js', 'i18n-messages.js')).href);
+  const dict = globalThis.WM_STRINGS || {};
+  const missing = [];
+  for (const loc of ['zh', 'en']) {
+    for (const key of keys) {
+      if (!dict[loc] || !dict[loc][key]) missing.push(`${loc}:${key}`);
+    }
+  }
+  if (missing.length) {
+    console.error(missing.join('\n'));
+    process.exit(1);
+  }
+})();
+"""
+    result = subprocess.run(
+        ["node", "-e", script, str(STATIC_DIR)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr or result.stdout
 
 
 @pytest.mark.parametrize("path", JS_FILES, ids=lambda p: p.name)
